@@ -5,263 +5,347 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>grill-board · Infinite 2D Flow &amp; Grill Canvas</title>
 <style>
-  :root {
-    --canvas-bg: #f8fafc;
-    --dot-color: rgba(15, 23, 42, 0.09);
-    --panel-bg: #ffffff;
-    --subtle-bg: #f1f5f9;
-    --text: #0f172a;
-    --text-muted: #475569;
-    --text-faint: #94a3b8;
-    --border: #cbd5e1;
-    --border-strong: #64748b;
+  /* ===================================================================
+     COLOR SYSTEM
+     Light: Warm Paper & Ink | Dark: Calm Charcoal
+     =================================================================== */
+  :root, html[data-theme="light"] {
+    --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 
-    /* Locked: same full size, calm muted contrast */
-    --locked-bg: rgba(255, 255, 255, 0.86);
-    --locked-border: #cbd5e1;
-    --locked-title: #334155;
-    --locked-sub: #64748b;
+    --canvas-bg: #f4f2ec;
+    --dot-color: rgba(68, 64, 60, 0.095);
+    --surface: #ffffff;
+    --surface-hover: #fcfbf9;
+    --surface-elevated: #ffffff;
+    --surface-subtle: #f2f0ea;
+    --surface-recessed: rgba(96, 88, 78, 0.05);
+    --glass-bg: rgba(255, 255, 255, 0.86);
 
-    /* H2 Spine Accent */
-    --h2-accent: #334155;
-    --h2-active-accent: #0f766e;
-    --tree-line: #94a3b8;
+    --ink: #1c1917;
+    --ink-secondary: #57534e;
+    --ink-muted: #8c857d;
 
-    /* Assumption */
-    --assume-bg: #fffdf5;
-    --assume-border: #d97706;
-    --assume-pill-bg: #fef3c7;
-    --assume-pill-fg: #92400e;
+    --line: #e5e1d8;
+    --line-strong: #cfc8bc;
 
-    /* To-Be-Tested */
-    --tbt-bg: #f5f9ff;
-    --tbt-border: #2563eb;
-    --tbt-pill-bg: #dbeafe;
-    --tbt-pill-fg: #1e40af;
+    --stage-neutral: #57534e;
+    --stage-active: #2f6f62;
+    --stage-active-bg: #ebf4f1;
+    --stage-done: #2f6f62;
 
-    /* Grill Speech Bubble */
-    --grill-bg: #ffffff;
-    --grill-border: #e11d48;
-    --grill-header-bg: #fff1f2;
-    --grill-rec-bg: #fffbeb;
-    --grill-rec-border: #f59e0b;
+    --assume-accent: #b8842c;
+    --assume-bg: #fdfaf2;
+    --assume-line: #e2c994;
+    --assume-pill-bg: #f6ecd5;
+    --assume-pill-ink: #7a5416;
 
-    --spine-arrow: #475569;
-    --hover-arrow: #e11d48;
+    --tbt-accent: #4771a1;
+    --tbt-bg: #f5f8fc;
+    --tbt-line: #c4d6ea;
+    --tbt-pill-bg: #e4eef7;
+    --tbt-pill-ink: #2b4e73;
 
-    --shadow-node: 0 2px 8px rgba(15, 23, 42, 0.05);
-    --shadow-h2: 0 6px 18px rgba(15, 23, 42, 0.08);
-    --shadow-bubble: 0 12px 28px rgba(225, 29, 72, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
-    --shadow-float: 0 14px 34px rgba(15, 23, 42, 0.16);
+    --grill-accent: #a63a33;
+    --grill-line: #dfb6b1;
+    --grill-tint: #fbf5f4;
+    --grill-pill-bg: #f7e6e4;
+    --grill-pill-ink: #99322c;
+
+    --proposal-accent: #6d4c9c;
+    --proposal-line: #cfc0e6;
+    --proposal-tint: #f8f5fc;
+    --proposal-pill-bg: #eee8f8;
+    --proposal-pill-ink: #573a82;
+
+    --rec-bg: #f4f2ec;
+    --rec-bar: #78716c;
+
+    --arrow-rest: #8c857d;
+    --arrow-hot: #a63a33;
+
+    --diff-add-ring: rgba(47, 111, 98, 0.24);
+    --diff-mod-ring: rgba(184, 132, 44, 0.26);
+
+    --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04), 0 4px 12px rgba(28, 25, 23, 0.035);
+    --shadow-stage: 0 2px 5px rgba(28, 25, 23, 0.045), 0 10px 24px rgba(28, 25, 23, 0.048);
+    --shadow-bubble: 0 2px 6px rgba(28, 25, 23, 0.045), 0 12px 28px rgba(153, 50, 44, 0.075);
+    --shadow-float: 0 4px 16px rgba(28, 25, 23, 0.08), 0 12px 32px rgba(28, 25, 23, 0.09);
   }
 
   html[data-theme="dark"] {
-    --canvas-bg: #0b1120;
-    --dot-color: rgba(255, 255, 255, 0.065);
-    --panel-bg: #131c2e;
-    --subtle-bg: #1c273d;
-    --text: #f1f5f9;
-    --text-muted: #94a3b8;
-    --text-faint: #64748b;
-    --border: #293548;
-    --border-strong: #64748b;
+    --canvas-bg: #131518;
+    --dot-color: rgba(255, 255, 255, 0.05);
+    --surface: #1b1e23;
+    --surface-hover: #21252b;
+    --surface-elevated: #20242a;
+    --surface-subtle: #242830;
+    --surface-recessed: rgba(255, 255, 255, 0.025);
+    --glass-bg: rgba(27, 30, 35, 0.86);
 
-    --locked-bg: rgba(19, 28, 46, 0.78);
-    --locked-border: #293548;
-    --locked-title: #cbd5e1;
-    --locked-sub: #64748b;
+    --ink: #e5e7eb;
+    --ink-secondary: #9ca3af;
+    --ink-muted: #6b7280;
 
-    --h2-accent: #64748b;
-    --h2-active-accent: #14b8a6;
-    --tree-line: #475569;
+    --line: #2a2f38;
+    --line-strong: #3d4452;
 
-    --assume-bg: #221b10;
-    --assume-border: #f59e0b;
-    --assume-pill-bg: #452c07;
-    --assume-pill-fg: #fcd34d;
+    --stage-neutral: #6b7280;
+    --stage-active: #4aa38c;
+    --stage-active-bg: #192b27;
+    --stage-done: #4aa38c;
 
-    --tbt-bg: #111f38;
-    --tbt-border: #3b82f6;
-    --tbt-pill-bg: #1e3a8a;
-    --tbt-pill-fg: #bfdbfe;
+    --assume-accent: #c99a4a;
+    --assume-bg: #201c15;
+    --assume-line: #4d3d20;
+    --assume-pill-bg: #332917;
+    --assume-pill-ink: #e2bd78;
 
-    --grill-bg: #171826;
-    --grill-border: #f43f5e;
-    --grill-header-bg: #2c1320;
-    --grill-rec-bg: #261f10;
-    --grill-rec-border: #f59e0b;
+    --tbt-accent: #6896c9;
+    --tbt-bg: #171f2a;
+    --tbt-line: #2c415c;
+    --tbt-pill-bg: #1e2d42;
+    --tbt-pill-ink: #9cc0e8;
 
-    --spine-arrow: #94a3b8;
-    --hover-arrow: #fb7185;
+    --grill-accent: #d47987;
+    --grill-line: #5e383f;
+    --grill-tint: #241b1e;
+    --grill-pill-bg: #362025;
+    --grill-pill-ink: #e59ca7;
+
+    --proposal-accent: #a88ed4;
+    --proposal-line: #483963;
+    --proposal-tint: #211c2b;
+    --proposal-pill-bg: #2e2440;
+    --proposal-pill-ink: #cbb8eb;
+
+    --rec-bg: #22262e;
+    --rec-bar: #6b7280;
+
+    --arrow-rest: #646c7a;
+    --arrow-hot: #d47987;
+
+    --diff-add-ring: rgba(74, 163, 140, 0.30);
+    --diff-mod-ring: rgba(201, 154, 74, 0.30);
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.22);
+    --shadow-stage: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 28px rgba(0, 0, 0, 0.30);
+    --shadow-bubble: 0 4px 12px rgba(0, 0, 0, 0.32), 0 14px 32px rgba(0, 0, 0, 0.36);
+    --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.52);
   }
 
   * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
   body {
-    margin: 0;
-    font-family: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
     background: var(--canvas-bg);
-    color: var(--text);
-    height: 100vh;
+    color: var(--ink);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
-  code, pre, .mono {
-    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
-  }
+  code, pre, .mono { font-family: var(--font-mono); }
+  button { font-family: inherit; }
 
-  /* Top Bar */
+  /* ===================================================================
+     SINGLE UNIFIED 48px GLASS TOP BAR
+     =================================================================== */
   .topbar {
-    background: var(--panel-bg);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 16px;
+    position: relative;
+    height: 48px;
+    padding: 0 18px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    z-index: 30;
+    gap: 16px;
+    z-index: 40;
     flex-shrink: 0;
   }
-  .topbar-left, .topbar-right {
+  .topbar-left, .topbar-center, .topbar-right {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
   }
   .board-title {
-    font-size: 15px;
-    font-weight: 800;
+    font-size: 14px;
+    font-weight: 680;
     letter-spacing: -0.02em;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 340px;
   }
-  .pill {
+  .v-sep { width: 1px; height: 15px; background: var(--line); flex-shrink: 0; }
+  .meta-tag {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 700;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
     padding: 3px 9px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--subtle-bg);
-    color: var(--text);
+    background: var(--surface-subtle);
     white-space: nowrap;
   }
-  .pill.phase-grilling { background: #e11d48; color: #fff; border-color: transparent; }
-  .pill.phase-executing { background: #0f766e; color: #fff; border-color: transparent; }
-  .pill.phase-revising_spec { background: #7c3aed; color: #fff; border-color: transparent; }
+  .meta-tag.phase-grilling { background: var(--grill-pill-bg); color: var(--grill-pill-ink); }
+  .meta-tag.phase-executing { background: var(--stage-active-bg); color: var(--stage-active); }
+  .meta-tag.phase-revising_spec { background: var(--proposal-pill-bg); color: var(--proposal-pill-ink); }
+  .meta-tag.ready { background: var(--stage-active-bg); color: var(--stage-active); font-weight: 650; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
-  .stat-chip {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 6px;
-    color: var(--text-muted);
-    background: var(--subtle-bg);
-  }
-  .stat-chip.hot-grill { color: #e11d48; background: #ffe4e6; font-weight: 800; }
-  html[data-theme="dark"] .stat-chip.hot-grill { background: #3b121f; color: #fda4af; }
-  .stat-chip.ready { color: #15803d; background: #dcfce7; font-weight: 800; }
+  .stat-row { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ink-secondary); }
+  .stat-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .stat-item strong { color: var(--ink); font-weight: 650; }
+  .dot-grill { background: var(--grill-accent); }
+  .dot-assume { background: var(--assume-accent); }
+  .dot-tbt { background: var(--tbt-accent); }
+  .dot-live { background: var(--stage-active); }
 
-  .btn-sm {
-    border: 1px solid var(--border);
-    background: var(--panel-bg);
-    color: var(--text);
-    font-size: 11px;
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12px;
     font-weight: 600;
-    padding: 4px 9px;
-    border-radius: 6px;
     cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
   }
-  .btn-sm:hover { border-color: var(--border-strong); }
+  .icon-btn:hover { background: var(--surface-subtle); color: var(--ink); }
+  .icon-btn.bordered { border-color: var(--line); background: var(--surface); }
+  .icon-btn.bordered:hover { border-color: var(--line-strong); }
+  .icon-btn svg {
+    width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.75;
+    fill: none; stroke-linecap: round; stroke-linejoin: round;
+  }
 
-  .sync-pill {
+  .live-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: var(--subtle-bg);
-    border: 1px solid var(--border);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    color: var(--ink-secondary);
+    padding: 3px 6px;
+    white-space: nowrap;
   }
-  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
-  .sync-pill.updating { border-color: #f59e0b; color: #d97706; }
-  .sync-pill.updating .sync-dot { background: #f59e0b; animation: pulse 0.9s infinite; }
+  .live-badge.updating { color: var(--assume-accent); }
+  .live-badge.updating .status-dot { background: var(--assume-accent); animation: pulse 0.9s infinite; }
+  .live-badge.offline { color: var(--grill-accent); }
+  .live-badge.offline .status-dot { background: var(--grill-accent); }
   @keyframes pulse {
     0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.45); opacity: 0.4; }
+    50% { transform: scale(1.4); opacity: 0.35; }
   }
 
-  /* Timeline Bar */
-  .timeline-bar {
-    background: var(--panel-bg);
-    border-bottom: 1px solid var(--border);
-    padding: 4px 16px;
+  /* Snapshot & Diff Popover */
+  .popover-wrap { position: relative; }
+  .rev-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 290px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow-float);
+    padding: 10px;
+    z-index: 60;
+  }
+  .rev-popover.open { display: block; }
+  .rev-popover-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     font-size: 11px;
-    z-index: 25;
-    flex-shrink: 0;
+    font-weight: 650;
+    color: var(--ink-muted);
+    padding: 2px 4px 8px 4px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 6px;
   }
-  .timeline-track { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
-  .rev-btn {
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-muted);
+  .rev-select {
     font-size: 11px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 5px;
+    font-family: inherit;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .rev-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; }
+  .rev-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12px;
     cursor: pointer;
+    text-align: left;
+  }
+  .rev-item:hover { background: var(--surface-subtle); color: var(--ink); }
+  .rev-item.active { background: var(--ink); color: var(--surface); font-weight: 600; }
+  .rev-item-summary {
+    font-size: 11px;
+    opacity: 0.78;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .rev-btn.active { background: var(--text); color: var(--panel-bg); border-color: var(--text); }
 
+  /* Tamper Detection Banner */
   .tamper-banner {
-    background: #b91c1c;
-    color: #fff;
-    padding: 9px 18px;
-    font-size: 12px;
     display: none;
-    z-index: 29;
+    align-items: center;
+    gap: 8px;
+    background: var(--grill-accent);
+    color: #ffffff;
+    padding: 8px 18px;
+    font-size: 12px;
+    line-height: 1.45;
+    z-index: 39;
     flex-shrink: 0;
   }
-  .tamper-banner.visible { display: block; }
+  .tamper-banner.visible { display: flex; }
 
-  /* TRUE INFINITE 2D CANVAS (No Scrollbars!) */
-  .workspace-wrap {
-    position: relative;
-    flex: 1;
-    display: flex;
-    overflow: hidden;
-  }
-  .infinite-viewport {
+  /* ===================================================================
+     INFINITE 2D CANVAS & PRECISION ARROWS
+     =================================================================== */
+  .workspace { position: relative; flex: 1; display: flex; overflow: hidden; }
+  .viewport {
     flex: 1;
     position: relative;
     overflow: hidden;
     background-color: var(--canvas-bg);
-    /* Ultra-subtle 0.75px dots so they never distract from text */
-    background-image: radial-gradient(circle, var(--dot-color) 0.8px, transparent 0.85px);
+    background-image: radial-gradient(circle, var(--dot-color) 0.9px, transparent 0.95px);
     background-size: 24px 24px;
     cursor: grab;
     touch-action: none;
   }
-  .infinite-viewport.panning {
-    cursor: grabbing;
-    user-select: none;
-  }
-
-  .world-layer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform-origin: 0 0;
-    will-change: transform;
-  }
+  .viewport.panning { cursor: grabbing; user-select: none; }
+  .world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 
   #edge-svg {
     position: absolute;
@@ -273,603 +357,660 @@
     z-index: 1;
     overflow: visible;
   }
-
-  /* Clean Solid Main Spine Arrows Only at Rest; Cross-Links Appear Only on Hover! */
   .flow-edge {
     fill: none;
-    stroke: var(--spine-arrow);
-    stroke-width: 2.4;
+    stroke: var(--arrow-rest);
+    stroke-width: 1.65;
     opacity: 0.72;
-    transition: opacity 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+    transition: opacity 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
   }
-  .flow-edge.group-bridge {
-    stroke-width: 2;
-    opacity: 0.45;
-  }
+  .flow-edge.group-bridge { opacity: 0.56; }
   .flow-edge.cross-link {
-    stroke: var(--hover-arrow);
-    stroke-width: 2.2;
-    stroke-dasharray: 6 4;
-    opacity: 0; /* Hidden at rest — zero spaghetti! Lights up on hover! */
+    stroke: var(--arrow-hot);
+    stroke-width: 1.75;
+    stroke-dasharray: 5 4;
+    opacity: 0;
   }
   .flow-edge.highlighted {
-    stroke: var(--hover-arrow) !important;
-    stroke-width: 3 !important;
+    stroke: var(--arrow-hot) !important;
+    stroke-width: 2.2 !important;
     opacity: 0.96 !important;
   }
-  .world-layer.impact-mode .flow-edge:not(.highlighted) {
-    opacity: 0.10;
+  .world.impact-mode .flow-edge:not(.highlighted) { opacity: 0.10; }
+  .world.impact-mode .card:not(.impact-active),
+  .world.impact-mode .grill-card:not(.impact-active) { opacity: 0.25; }
+  .world.impact-mode .card.impact-active {
+    opacity: 1;
+    border-color: var(--grill-accent);
+    box-shadow: 0 0 0 2px rgba(166, 58, 51, 0.18), var(--shadow-stage);
   }
 
-  /* Wider Horizontal Flow Layout */
+  /* Unanchored Grill / Proposal Row */
+  .unanchored-row {
+    position: relative;
+    z-index: 4;
+    display: none;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 36px 60px 0 60px;
+  }
+  .unanchored-row .grill-card {
+    width: 384px;
+    margin-top: 0;
+  }
+
+  /* ===================================================================
+     FLOW LAYOUT & RECESSED LANE ZONES
+     =================================================================== */
   .flow-board {
     position: relative;
     z-index: 2;
     display: flex;
     align-items: flex-start;
-    gap: 84px;
-    padding: 40px;
+    gap: 92px;
+    padding: 64px 60px 130px 60px;
   }
-
   .flow-col {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    width: 348px;
+    gap: 18px;
+    width: 344px;
     flex-shrink: 0;
+    position: relative;
   }
-  .flow-col.grill-wide {
-    width: 392px;
-  }
+  .flow-col.has-grill { width: 384px; }
 
-  /* Group Container Frame for Left (Premises) and Right (Goals/Deliverables) */
-  .endpoint-group {
-    background: rgba(148, 163, 184, 0.06);
-    border: 1.5px solid var(--border);
-    border-radius: 16px;
-    padding: 16px;
+  .lane-zone {
+    position: relative;
+    background: var(--surface-recessed);
+    border-radius: 20px;
+    padding: 18px 16px 16px 16px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
-  .col-lane-tag {
-    font-size: 11.5px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
+  .lane-eyebrow {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    padding: 0 4px 2px 4px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
   }
+  .node-cluster { display: flex; flex-direction: column; position: relative; }
 
-  .node-cluster {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  /* ===================================================================
+     CARDS (Surface-Driven, Calm Contrast)
+     =================================================================== */
+  .card {
     position: relative;
-  }
-
-  /* UNMISTAKABLE PARENT (H2) -> CHILD (H3) TREE CONNECTOR */
-  .h2-stage-unit {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-  }
-  .h3-tree-children {
-    position: relative;
-    margin-top: 16px;
-    margin-left: 26px;
-    padding-left: 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  /* Solid vertical trunk from bottom of H2 down to last H3 */
-  .h3-tree-children::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: -16px;
-    bottom: 28px;
-    width: 2.5px;
-    background: var(--tree-line);
-    border-radius: 2px;
-  }
-  .h3-tree-item {
-    position: relative;
-  }
-  /* Solid horizontal elbow arm into each H3 card */
-  .h3-tree-item::before {
-    content: "";
-    position: absolute;
-    left: -22px;
-    top: 26px;
-    width: 22px;
-    height: 2.5px;
-    background: var(--tree-line);
-  }
-  /* Small connection dot at the H3 card port */
-  .h3-tree-item::after {
-    content: "";
-    position: absolute;
-    left: -4px;
-    top: 23.5px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--tree-line);
-  }
-
-  /* Diagram Cards (Wider 348px + word-break: keep-all for clean Korean wrapping) */
-  .d-node {
-    background: var(--panel-bg);
-    border: 1.8px solid var(--border-strong);
-    border-radius: 13px;
-    padding: 14px 16px;
-    box-shadow: var(--shadow-node);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 15px 17px;
+    box-shadow: var(--shadow-card);
     cursor: pointer;
-    transition: opacity 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-    position: relative;
     word-break: keep-all;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   }
-  .d-node:hover {
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
+  .card:hover {
+    transform: translateY(-1px);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-stage);
   }
-  .d-node.selected {
-    outline: 3px solid #6366f1;
-    outline-offset: 2px;
+  .card.selected {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 2px rgba(28, 25, 23, 0.12), var(--shadow-stage);
   }
+  html[data-theme="dark"] .card.selected {
+    box-shadow: 0 0 0 2px rgba(229, 231, 235, 0.16), var(--shadow-stage);
+  }
+  .card.epi-assumption { background: var(--assume-bg); border-color: var(--assume-line); }
+  .card.epi-to_be_tested { background: var(--tbt-bg); border-color: var(--tbt-line); }
+  .card.archived-h2 { background: var(--stage-active-bg); border-color: rgba(47, 111, 98, 0.35); }
+  html[data-theme="dark"] .card.archived-h2 { border-color: rgba(74, 163, 140, 0.38); }
+  .card.diff-added { box-shadow: 0 0 0 3px var(--diff-add-ring), var(--shadow-card); }
+  .card.diff-modified { box-shadow: 0 0 0 3px var(--diff-mod-ring), var(--shadow-card); }
 
-  /* Parent H2 Card looks clearly like a Primary Stage Header Card */
-  .d-node.kind-h2 {
-    border-top: 5px solid var(--h2-accent);
-    box-shadow: var(--shadow-h2);
-    padding-top: 13px;
-  }
-  .d-node.kind-h2.is-active-h2 {
-    border-top-color: var(--h2-active-accent);
-  }
-  /* Child H3 Card looks clearly like a nested sub-step */
-  .d-node.kind-h3 {
-    border-radius: 11px;
-    padding: 12px 14px;
-  }
-
-  /* Locked keeps full diagram size, calm low-contrast palette */
-  .d-node.epi-locked {
-    background: var(--locked-bg);
-    border-color: var(--locked-border);
-  }
-  .d-node.kind-h2.epi-locked {
-    border-top-color: var(--h2-accent);
-  }
-  .d-node.kind-h2.epi-locked.is-active-h2 {
-    border-top-color: var(--h2-active-accent);
-  }
-  .d-node.epi-locked .node-title { color: var(--locked-title); }
-  .d-node.epi-locked .node-summary { color: var(--locked-sub); }
-
-  .d-node.epi-assumption {
-    background: var(--assume-bg);
-    border: 2px dashed var(--assume-border);
-  }
-  .d-node.epi-to_be_tested {
-    background: var(--tbt-bg);
-    border: 2px solid var(--tbt-border);
-  }
-  .d-node.archived-h2 {
-    border-color: #0d9488;
-    border-top-color: #0d9488;
-    background: rgba(13, 148, 136, 0.06);
-  }
-
-  .d-node.diff-added { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.24); }
-  .d-node.diff-modified { box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.24); }
-
-  .node-head {
+  .card-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 8px;
   }
-  .node-role-wrap {
-    display: flex;
+  .card-meta-left { display: inline-flex; align-items: center; gap: 6px; }
+  .card-meta-right { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .id-label { font-size: 11px; font-weight: 650; color: var(--ink-muted); letter-spacing: 0.02em; }
+  .state-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-  }
-  .node-id {
-    font-size: 11px;
-    font-weight: 800;
-    color: var(--text-muted);
-    background: var(--subtle-bg);
-    padding: 2px 7px;
-    border-radius: 5px;
-  }
-  .role-label {
+    gap: 5px;
     font-size: 10.5px;
-    font-weight: 750;
-    color: var(--text-faint);
+    font-weight: 650;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
   }
-  .node-tag {
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 5px;
-  }
-  .node-tag.locked { color: var(--text-faint); }
-  .node-tag.assumption { background: var(--assume-pill-bg); color: var(--assume-pill-fg); }
-  .node-tag.to_be_tested { background: var(--tbt-pill-bg); color: var(--tbt-pill-fg); }
-  .node-tag.exec-active { background: #dcfce7; color: #166534; }
-  .node-tag.exec-archived { background: #ccfbf1; color: #115e59; }
+  .state-pill.assumption { background: var(--assume-pill-bg); color: var(--assume-pill-ink); }
+  .state-pill.to_be_tested { background: var(--tbt-pill-bg); color: var(--tbt-pill-ink); }
+  .state-pill.active { background: var(--stage-active-bg); color: var(--stage-active); }
+  .state-pill.archived { background: var(--stage-active-bg); color: var(--stage-done); }
+  .state-pill.diff-new { background: var(--stage-active-bg); color: var(--stage-active); }
+  .state-pill.diff-mod { background: var(--assume-pill-bg); color: var(--assume-pill-ink); }
 
-  .node-title {
+  .card-title {
     font-size: 14.5px;
-    font-weight: 760;
-    line-height: 1.4;
-    margin: 0 0 5px 0;
+    font-weight: 660;
+    line-height: 1.42;
     letter-spacing: -0.015em;
+    color: var(--ink);
+    margin: 0 0 5px 0;
   }
-  .node-summary {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-muted);
+  .card-summary {
+    font-size: 12.8px;
+    line-height: 1.56;
+    color: var(--ink-secondary);
     margin: 0;
   }
-  .node-ref-row {
-    margin-top: 8px;
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
+
+  /* Stage H2 Card */
+  .card.kind-h2 {
+    padding: 17px 19px;
+    border-radius: 16px;
+    box-shadow: var(--shadow-stage);
   }
-  .ref-chip {
+  .card.kind-h2.is-active { border-color: rgba(47, 111, 98, 0.35); }
+  html[data-theme="dark"] .card.kind-h2.is-active { border-color: rgba(74, 163, 140, 0.38); }
+  .stage-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 10.5px;
-    color: var(--text-faint);
-    background: var(--subtle-bg);
-    padding: 1px 6px;
-    border-radius: 4px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+  .card.kind-h2.is-active .stage-eyebrow,
+  .card.kind-h2.archived-h2 .stage-eyebrow { color: var(--stage-active); }
+  .card.kind-h2 .card-title { font-size: 15.5px; font-weight: 700; margin-bottom: 6px; }
+  .stage-gate {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 11.8px;
+    line-height: 1.48;
+    color: var(--ink-secondary);
+  }
+  .stage-gate-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .evidence-metrics {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .metric-chip {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--stage-done);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 2px 7px;
+    border-radius: 6px;
   }
 
-  .assume-reply-toggle {
-    margin-top: 9px;
+  /* H3 Subtask Rail */
+  .stage-unit { display: flex; flex-direction: column; }
+  .subtask-rail {
+    margin: 10px 0 0 18px;
+    padding-left: 16px;
+    border-left: 1.5px solid var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card.kind-h3 {
+    padding: 11px 14px;
+    border-radius: 12px;
+    box-shadow: none;
+    background: var(--surface);
+  }
+  .card.kind-h3:hover { box-shadow: var(--shadow-card); }
+  .subtask-row { display: flex; align-items: flex-start; gap: 9px; }
+  .subtask-icon { width: 15px; height: 15px; margin-top: 2px; flex-shrink: 0; color: var(--ink-muted); }
+  .subtask-icon.passed { color: var(--stage-done); }
+  .subtask-icon.active { color: var(--stage-active); }
+  .subtask-icon.failed { color: var(--grill-accent); }
+  .card.kind-h3 .card-title { font-size: 13.4px; font-weight: 620; margin: 0 0 3px 0; }
+  .card.kind-h3 .card-summary { font-size: 12.2px; line-height: 1.5; }
+
+  .card-refs { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .ref-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--assume-border);
-    background: transparent;
-    border: 1px solid var(--assume-border);
-    border-radius: 6px;
-    padding: 3px 8px;
+    color: var(--ink-muted);
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+  }
+  .assume-note-btn {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--assume-pill-ink);
+    background: var(--assume-pill-bg);
+    border: none;
+    border-radius: 7px;
+    padding: 4px 9px;
     cursor: pointer;
   }
 
-  /* RED SPEECH BUBBLE (Threads SNS style + Direct Reply + Optional Skip/Delegate) */
-  .speech-bubble {
+  /* ===================================================================
+     GRILL SPEECH BUBBLE (Proper Tail, Always Expanded, Inline Rec)
+     =================================================================== */
+  .grill-card {
     position: relative;
-    background: var(--grill-bg);
-    border: 2.2px solid var(--grill-border);
-    border-radius: 16px;
+    margin-top: 14px;
+    background: var(--surface);
+    border: 1.5px solid var(--grill-line);
+    border-radius: 15px;
     box-shadow: var(--shadow-bubble);
-    margin-top: 6px;
-    z-index: 6;
-    cursor: default;
+    overflow: visible;
     word-break: keep-all;
-    transition: opacity 0.15s ease;
+    cursor: default;
+    transition: box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
   }
-  .speech-bubble.is-skipped {
-    opacity: 0.62;
-    border-style: dashed;
-  }
-  .speech-bubble.has-tail::before {
+  .grill-card.has-tail::before {
     content: "";
     position: absolute;
-    top: -11px;
-    left: 28px;
-    border-width: 0 10px 11px 10px;
+    top: -10px;
+    left: 26px;
+    border-width: 0 9px 10px 9px;
     border-style: solid;
-    border-color: transparent transparent var(--grill-border) transparent;
+    border-color: transparent transparent var(--grill-line) transparent;
+    transition: border-color 0.16s ease;
   }
-  .speech-bubble.has-tail::after {
+  .grill-card.has-tail::after {
     content: "";
     position: absolute;
     top: -8px;
-    left: 30px;
-    border-width: 0 8px 9px 8px;
+    left: 27.5px;
+    border-width: 0 7.5px 8.5px 7.5px;
     border-style: solid;
-    border-color: transparent transparent var(--grill-header-bg) transparent;
+    border-color: transparent transparent var(--grill-tint) transparent;
   }
+  .grill-card:hover { border-color: var(--grill-accent); }
+  .grill-card.has-tail:hover::before { border-color: transparent transparent var(--grill-accent) transparent; }
+  .grill-card.is-skipped { opacity: 0.62; border-style: dashed; }
 
-  .bubble-header {
-    background: var(--grill-header-bg);
-    padding: 11px 15px 10px 15px;
-    border-radius: 14px 14px 0 0;
-    border-bottom: 1px solid rgba(225, 29, 72, 0.15);
+  /* Proposal Spec-Revision Variant */
+  .grill-card.kind-proposal { border-color: var(--proposal-line); }
+  .grill-card.kind-proposal:hover { border-color: var(--proposal-accent); }
+  .grill-card.kind-proposal.has-tail::before { border-color: transparent transparent var(--proposal-line) transparent; }
+  .grill-card.kind-proposal.has-tail::after { border-color: transparent transparent var(--proposal-tint) transparent; }
+  .grill-card.kind-proposal .grill-head { background: var(--proposal-tint); }
+  .grill-card.kind-proposal .grill-kicker { color: var(--proposal-pill-ink); }
+
+  .grill-head {
+    padding: 13px 16px 11px 16px;
+    background: var(--grill-tint);
+    border-bottom: 1px solid var(--line);
+    border-radius: 13.5px 13.5px 0 0;
   }
-  .bubble-meta {
+  .grill-head-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    margin-bottom: 5px;
-  }
-  .bubble-badge {
-    font-size: 11px;
-    font-weight: 800;
-    color: #fff;
-    background: var(--grill-border);
-    padding: 2px 8px;
-    border-radius: 999px;
-  }
-  .bubble-answered-pill {
-    font-size: 10.5px;
-    font-weight: 800;
-    color: #15803d;
-    background: #dcfce7;
-    padding: 2px 8px;
-    border-radius: 999px;
-    display: none;
-  }
-  .speech-bubble.has-answer .bubble-answered-pill { display: inline-block; }
-
-  .bubble-title {
-    font-size: 14.5px;
-    font-weight: 800;
-    line-height: 1.4;
-    margin: 0;
-    color: var(--text);
-  }
-
-  .bubble-thread {
-    padding: 12px 15px 10px 15px;
-    font-size: 13.2px;
-    line-height: 1.65;
-    color: var(--text);
-  }
-  .thread-breath {
-    margin: 0 0 10px 0;
-  }
-  .thread-breath:last-child { margin-bottom: 0; }
-
-  .bubble-rec {
-    margin: 2px 15px 11px 15px;
-    padding: 10px 12px;
-    background: var(--grill-rec-bg);
-    border-left: 3.5px solid var(--grill-rec-border);
-    border-radius: 7px;
-    font-size: 12.8px;
-    line-height: 1.56;
-    color: var(--text);
-  }
-  .bubble-ask {
-    margin: 0 15px 10px 15px;
-    font-size: 13.2px;
-    font-weight: 760;
-    line-height: 1.46;
-    color: var(--grill-border);
-  }
-
-  .bubble-reply-box {
-    padding: 10px 15px 13px 15px;
-    border-top: 1px dashed var(--border);
-    border-radius: 0 0 14px 14px;
-  }
-  .reply-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 6px;
-    font-size: 11px;
-    color: var(--text-muted);
   }
-  .skip-btn {
+  .grill-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--grill-pill-ink);
+    letter-spacing: 0.02em;
+  }
+  .grill-anchor-ref {
     font-size: 11px;
     font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .answered-badge {
+    display: none;
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--stage-active);
+    background: var(--stage-active-bg);
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--subtle-bg);
-    color: var(--text-muted);
-    cursor: pointer;
   }
-  .skip-btn:hover { border-color: var(--border-strong); color: var(--text); }
-  .skip-btn.active {
-    background: #fef3c7;
-    border-color: #d97706;
-    color: #92400e;
+  .grill-card.has-answer .answered-badge { display: inline-block; }
+  .grill-title {
+    font-size: 14.2px;
+    font-weight: 680;
+    line-height: 1.44;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    margin: 0;
   }
+  .grill-body { display: block; padding: 14px 16px 4px 16px; }
+  .grill-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 13px;
+    line-height: 1.66;
+    color: var(--ink-secondary);
+    margin-bottom: 13px;
+  }
+  .grill-thread p { margin: 0; }
 
+  .grill-rec {
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    background: var(--rec-bg);
+    border-left: 2.5px solid var(--rec-bar);
+    border-radius: 0 8px 8px 0;
+    font-size: 12.6px;
+    line-height: 1.58;
+    color: var(--ink);
+  }
+  .grill-rec-label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    margin-bottom: 3px;
+  }
+  .grill-ask {
+    padding: 2px 16px 12px 16px;
+    font-size: 13.2px;
+    font-weight: 650;
+    line-height: 1.48;
+    color: var(--ink);
+  }
+  .grill-reply {
+    padding: 11px 13px 13px 13px;
+    background: var(--surface-subtle);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 13.5px 13.5px;
+  }
+  .reply-field-wrap { display: flex; flex-direction: column; gap: 8px; }
   .reply-textarea {
     width: 100%;
-    min-height: 62px;
+    min-height: 58px;
     resize: vertical;
-    border: 1.5px solid var(--border-strong);
-    border-radius: 8px;
+    overflow-y: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
     padding: 9px 11px;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.8px;
     line-height: 1.52;
-    background: var(--panel-bg);
-    color: var(--text);
+    background: var(--surface);
+    color: var(--ink);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    transition: border-color 0.14s ease;
   }
-  .reply-textarea:focus {
-    outline: none;
-    border-color: var(--grill-border);
-    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
-  }
-
-  /* Hover Impact Highlighting */
-  .world-layer.impact-mode .d-node:not(.impact-active),
-  .world-layer.impact-mode .speech-bubble:not(.impact-active) {
-    opacity: 0.24;
-  }
-  .world-layer.impact-mode .d-node.impact-active {
-    opacity: 1;
-    border-color: var(--grill-border);
-    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.20);
-  }
-
-  .unanchored-row {
-    position: relative;
-    z-index: 4;
+  .reply-textarea::-webkit-scrollbar { width: 6px; }
+  .reply-textarea::-webkit-scrollbar-track { background: transparent; }
+  .reply-textarea::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+  .reply-textarea:focus { outline: none; border-color: var(--grill-accent); }
+  .reply-actions {
     display: flex;
-    gap: 20px;
-    flex-wrap: wrap;
-    padding: 24px 40px 0 40px;
-  }
-  .unanchored-row .speech-bubble { width: 390px; }
-
-  /* Floating Controls / History / Drawer / Stitcher */
-  .canvas-hint {
-    position: fixed;
-    left: 18px;
-    top: 90px;
-    z-index: 24;
+    align-items: center;
+    justify-content: space-between;
     font-size: 11px;
-    color: var(--text-faint);
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(4px);
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    pointer-events: none;
+    color: var(--ink-muted);
   }
-  html[data-theme="dark"] .canvas-hint {
-    background: rgba(19, 28, 46, 0.75);
+  .ghost-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .ghost-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .ghost-btn.active {
+    background: var(--assume-pill-bg);
+    border-color: var(--assume-line);
+    color: var(--assume-pill-ink);
   }
 
-  .history-dock {
+  /* ===================================================================
+     FLOATING BOTTOM CONTROLS (History, Glass Zoom HUD, Prompt Stitcher)
+     =================================================================== */
+  .hud-center {
     position: fixed;
-    left: 18px;
-    bottom: 14px;
-    z-index: 35;
-    max-width: 540px;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 36;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: var(--shadow-float);
   }
+  .hud-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .hud-btn:hover { background: var(--surface-subtle); color: var(--ink); }
+  .hud-zoom { font-size: 11.5px; font-weight: 600; color: var(--ink); min-width: 42px; text-align: center; }
+
+  .history-dock { position: fixed; left: 18px; bottom: 18px; z-index: 36; }
   .history-panel {
     display: none;
-    margin-bottom: 8px;
-    background: var(--panel-bg);
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    padding: 12px 14px;
-    box-shadow: var(--shadow-float);
-    max-height: 280px;
+    width: 390px;
+    max-width: calc(100vw - 36px);
+    max-height: 320px;
     overflow-y: auto;
+    margin-bottom: 8px;
+    padding: 13px 14px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow-float);
     font-size: 12px;
+    line-height: 1.55;
   }
   .history-panel.open { display: block; }
-
-  .drawer {
-    width: 420px;
-    max-width: 44vw;
-    background: var(--panel-bg);
-    border-left: 1px solid var(--border);
+  .dock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 13px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink-secondary);
+    font-size: 12px;
+    font-weight: 600;
     box-shadow: var(--shadow-float);
-    display: none;
-    flex-direction: column;
-    z-index: 28;
-    flex-shrink: 0;
+    cursor: pointer;
   }
-  .drawer.open { display: flex; }
-  .drawer-header {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
+  .dock-pill:hover { color: var(--ink); border-color: var(--line-strong); }
+  .dock-pill svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.75; fill: none; }
+
+  .stitcher-dock {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 36;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    transition: right 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  body.drawer-is-open .stitcher-dock { right: 420px; }
+  .stitcher-popover {
+    display: none;
+    width: 430px;
+    max-width: calc(100vw - 36px);
+    margin-bottom: 10px;
+    padding: 14px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-float);
+  }
+  .stitcher-popover.open { display: block; }
+  .stitcher-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 15px;
+    background: var(--ink);
+    color: var(--surface);
+    border: none;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 650;
+    box-shadow: var(--shadow-float);
+    cursor: pointer;
+  }
+  .stitcher-count {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+  html[data-theme="dark"] .stitcher-count { background: rgba(0, 0, 0, 0.22); }
+  .stitch-preview {
+    width: 100%;
+    height: 150px;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.52;
+    background: var(--surface-subtle);
+    color: var(--ink);
+    margin: 8px 0 10px 0;
+  }
+  .stitcher-actions { display: flex; gap: 8px; }
+  .btn-primary {
+    flex: 1;
+    height: 34px;
+    border: none;
+    border-radius: 9px;
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  /* ===================================================================
+     SLIDE-OVER DETAIL DRAWER
+     =================================================================== */
+  .drawer {
+    position: fixed;
+    top: 48px;
+    right: 0;
+    bottom: 0;
+    width: 404px;
+    max-width: 92vw;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    box-shadow: var(--shadow-float);
+    transform: translateX(100%);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
   }
-  .drawer-body {
-    padding: 14px 16px 100px 16px;
-    overflow-y: auto;
-    flex: 1;
-    font-size: 13px;
-    line-height: 1.58;
-  }
-  .drawer-sec { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-  .drawer-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-faint); margin-bottom: 5px; }
-  .diff-box { background: var(--subtle-bg); border: 1px solid #ea580c; border-radius: 7px; padding: 7px 10px; font-size: 12px; margin-bottom: 7px; }
-  .diff-before { color: #dc2626; text-decoration: line-through; }
-  .diff-after { color: #16a34a; font-weight: 600; }
-
-  .stitcher {
-    position: fixed;
-    right: 18px;
-    bottom: 14px;
-    width: 390px;
-    max-width: calc(100vw - 36px);
-    background: var(--panel-bg);
-    border: 2px solid var(--text);
-    border-radius: 12px;
-    box-shadow: var(--shadow-float);
-    z-index: 40;
-    overflow: hidden;
-    transition: right 0.16s ease;
-  }
-  @media (min-width: 1150px) {
-    body.drawer-is-open .stitcher { right: 438px; }
-  }
-  .stitcher.minimized .stitcher-body { display: none; }
-  .stitcher-header {
-    background: var(--text);
-    color: var(--panel-bg);
-    padding: 9px 13px;
-    font-size: 12.5px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-  }
-  .stitcher-body { padding: 10px 12px; }
-  .stitch-preview {
-    width: 100%;
-    height: 120px;
-    resize: vertical;
-    font-family: inherit;
+  .drawer-body { padding: 18px; overflow-y: auto; flex: 1; font-size: 13px; line-height: 1.62; }
+  .drawer-sec { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .drawer-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-muted); margin-bottom: 6px; }
+  .diff-box {
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 7px;
     font-size: 12px;
-    line-height: 1.5;
-    padding: 8px;
-    border-radius: 7px;
-    border: 1px solid var(--border);
-    background: var(--subtle-bg);
-    color: var(--text);
   }
-  .stitcher-actions { display: flex; gap: 6px; margin-top: 8px; }
-  .btn-copy-main {
-    flex: 1;
-    background: #e11d48;
-    color: #fff;
-    border: none;
-    border-radius: 7px;
-    padding: 8px 12px;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .btn-copy-main:hover { background: #be123c; }
+  .diff-before { color: var(--grill-pill-ink); text-decoration: line-through; opacity: 0.85; }
+  .diff-after { color: var(--stage-active); font-weight: 600; }
 
-  .md-content h1, .md-content h2, .md-content h3 { margin: 10px 0 5px 0; }
-  .md-content p { margin: 6px 0; }
-  .md-content ul { margin: 6px 0; padding-left: 18px; }
-  .md-content pre { background: var(--subtle-bg); padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
-  .md-content code { background: var(--subtle-bg); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  .md-content h1, .md-content h2, .md-content h3 { margin: 10px 0 5px 0; font-size: 13.5px; }
+  .md-content p { margin: 6px 0; color: var(--ink-secondary); }
+  .md-content ul { margin: 6px 0; padding-left: 18px; color: var(--ink-secondary); }
+  .md-content pre { background: var(--surface-subtle); padding: 9px; border-radius: 7px; overflow-x: auto; font-size: 12px; }
+  .md-content code { background: var(--surface-subtle); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
   .md-content table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }
-  .md-content th, .md-content td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
+  .md-content th, .md-content td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; }
 
   .toast {
     position: fixed;
-    bottom: 22px;
+    bottom: 66px;
     left: 50%;
     transform: translateX(-50%);
-    background: #0f172a;
-    color: #fff;
-    padding: 8px 16px;
+    background: var(--ink);
+    color: var(--surface);
+    padding: 7px 14px;
     border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease;
-    z-index: 60;
+    transition: opacity 0.18s ease;
+    z-index: 80;
   }
   .toast.show { opacity: 1; }
 </style>
@@ -879,60 +1020,57 @@
 <header class="topbar">
   <div class="topbar-left">
     <h1 class="board-title" id="board-title">grill-board</h1>
-    <span class="pill" id="phase-pill">-</span>
-    <span class="pill mono" id="version-pill">-</span>
-    <div id="stats-wrap" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    <span class="meta-tag" id="phase-pill">-</span>
+    <span class="meta-tag mono" id="version-pill">v0.1</span>
+  </div>
+  <div class="topbar-center">
+    <div class="stat-row" id="stats-row"></div>
   </div>
   <div class="topbar-right">
-    <div class="sync-pill" id="sync-pill">
-      <span class="sync-dot"></span>
-      <span id="sync-text">LIVE</span>
+    <div class="popover-wrap">
+      <button class="icon-btn bordered mono" id="rev-trigger" title="스냅샷 기록 및 Diff 기준">r1</button>
+      <div class="rev-popover" id="rev-popover">
+        <div class="rev-popover-head">
+          <span>스냅샷 기록</span>
+          <select id="diff-base-select" class="rev-select">
+            <option value="auto">직전 턴 대비</option>
+          </select>
+        </div>
+        <div class="rev-list" id="rev-list"></div>
+      </div>
     </div>
-    <button class="btn-sm" id="zoom-out-btn">−</button>
-    <span class="mono" id="zoom-label" style="font-size:11px; min-width:40px; text-align:center;">100%</span>
-    <button class="btn-sm" id="zoom-in-btn">+</button>
-    <button class="btn-sm" id="zoom-fit-btn">화면 맞춤</button>
-    <button class="btn-sm" id="zoom-reset-btn">100%</button>
-    <button class="btn-sm" id="theme-btn">테마</button>
+    <span class="live-badge" id="sync-pill">
+      <span class="status-dot dot-live"></span>
+      <span id="sync-text">LIVE</span>
+    </span>
+    <span class="v-sep"></span>
+    <button class="icon-btn" id="theme-btn" title="라이트/다크 전환" aria-label="테마 전환"></button>
   </div>
 </header>
 
 <div class="tamper-banner" id="tamper-banner">
-  <strong>🚨 SPEC MUTATION DETECTED — 동결(Locked) 스펙 무단 변조 감지:</strong>
+  <strong>SPEC MUTATION DETECTED — 동결(Locked) 스펙 무단 변조 감지:</strong>
   <span id="tamper-text"></span>
 </div>
 
-<div class="timeline-bar">
-  <div style="display:flex; align-items:center; gap:8px; overflow:hidden;">
-    <span style="font-weight:700; color:var(--text-muted); white-space:nowrap;">스냅샷:</span>
-    <div class="timeline-track" id="timeline-track"></div>
-  </div>
-  <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-    <span style="color:var(--text-muted);">Diff 기준:</span>
-    <select id="diff-base-select" class="btn-sm" style="padding:2px 6px;">
-      <option value="auto">직전 턴</option>
-    </select>
-  </div>
-</div>
-
-<div class="workspace-wrap">
-  <div class="canvas-hint">드래그: 이동 · 마우스 휠: 즉시 확대/축소 · 카드 클릭: 상세 서랍</div>
-
-  <main class="infinite-viewport" id="infinite-viewport">
-    <div class="world-layer" id="world-layer">
+<div class="workspace">
+  <main class="viewport" id="viewport">
+    <div class="world" id="world">
       <svg id="edge-svg"></svg>
-      <div class="unanchored-row" id="unanchored-row" style="display:none;"></div>
+      <div class="unanchored-row" id="unanchored-row"></div>
       <div class="flow-board" id="flow-board"></div>
     </div>
   </main>
 
   <aside class="drawer" id="drawer">
-    <div class="drawer-header">
+    <div class="drawer-head">
       <div>
-        <div id="drawer-badges" style="display:flex; gap:6px; margin-bottom:5px; flex-wrap:wrap;"></div>
-        <h2 id="drawer-title" style="margin:0; font-size:15px; line-height:1.35;"></h2>
+        <div id="drawer-badges" style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;"></div>
+        <h2 id="drawer-title" style="margin:0; font-size:15.5px; font-weight:680; line-height:1.38;"></h2>
       </div>
-      <button class="btn-sm" id="drawer-close-btn">✕</button>
+      <button class="icon-btn" id="drawer-close-btn" aria-label="닫기">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>
@@ -940,24 +1078,42 @@
 
 <div class="history-dock">
   <div class="history-panel" id="history-panel"></div>
-  <button class="btn-sm" id="history-toggle-btn" style="box-shadow:var(--shadow-node);">🕓 기각·해소 이력 (0건) ▴</button>
+  <button class="dock-pill" id="history-toggle-btn">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span id="history-label">이력 0</span>
+  </button>
 </div>
 
-<div class="stitcher minimized" id="stitcher">
-  <div class="stitcher-header" id="stitcher-header">
-    <span id="stitcher-title">✍️ 작성한 답변 프롬프트 (0건)</span>
-    <span id="stitcher-toggle-lbl">펼치기 ▴</span>
-  </div>
-  <div class="stitcher-body">
-    <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">
-      말풍선에 직접 적은 답변과 질문 맥락을 이어 붙인 프롬프트입니다.
+<div class="hud-center">
+  <button class="hud-btn" id="zoom-out-btn" aria-label="축소">−</button>
+  <span class="hud-zoom mono" id="zoom-label">100%</span>
+  <button class="hud-btn" id="zoom-in-btn" aria-label="확대">+</button>
+  <span class="v-sep" style="margin:0 3px;"></span>
+  <button class="hud-btn" id="zoom-fit-btn">맞춤</button>
+  <button class="hud-btn" id="zoom-reset-btn">100%</button>
+</div>
+
+<div class="stitcher-dock">
+  <div class="stitcher-popover" id="stitcher-popover">
+    <div style="display:flex; align-items:center; justify-content:space-between;">
+      <strong style="font-size:13px;">답변 프롬프트</strong>
+      <button class="icon-btn" id="stitcher-close-btn" style="height:24px; padding:0 6px;" aria-label="닫기">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <textarea class="stitch-preview" id="stitch-preview" placeholder="빨간 질문 말풍선 안의 입력창에 답변을 직접 적어보세요."></textarea>
+    <div style="font-size:11.5px; color:var(--ink-muted); margin-top:3px;">
+      말풍선에 적은 답변과 질문 맥락을 한 번에 복사해 에이전트에 전달합니다.
+    </div>
+    <textarea class="stitch-preview" id="stitch-preview" placeholder="질문 말풍선에 답변을 입력하면 여기에 자동으로 조합됩니다."></textarea>
     <div class="stitcher-actions">
-      <button class="btn-copy-main" id="copy-stitched-btn">답변 프롬프트 복사</button>
-      <button class="btn-sm" id="clear-answers-btn">초기화</button>
+      <button class="btn-primary" id="copy-stitched-btn">프롬프트 복사</button>
+      <button class="icon-btn bordered" id="clear-answers-btn">초기화</button>
     </div>
   </div>
+  <button class="stitcher-trigger" id="stitcher-trigger">
+    <span>답변 프롬프트</span>
+    <span class="stitcher-count" id="stitcher-count">0</span>
+  </button>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -965,6 +1121,12 @@
 <script>
 (() => {
   const SKIP_TEXT = "[패스] 지금 단계에선 덜 중요하니 추천 방향대로 진행해 줘.";
+  const ICON_SUN = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>`;
+  const ICON_MOON = `<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+  const ICON_CHECK = `<svg class="subtask-icon passed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>`;
+  const ICON_ACTIVE = `<svg class="subtask-icon active" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>`;
+  const ICON_FAILED = `<svg class="subtask-icon failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6m0-6 6 6"/></svg>`;
+  const ICON_PENDING = `<svg class="subtask-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></svg>`;
 
   const state = {
     apiData: null,
@@ -973,7 +1135,7 @@
     selectedRev: null,
     diffBaseRev: "auto",
     selectedNodeId: null,
-    panX: 20,
+    panX: 24,
     panY: 16,
     zoom: 1,
     wasDragged: false,
@@ -984,18 +1146,21 @@
     historyOpen: false,
   };
 
-  document.documentElement.setAttribute("data-theme", state.theme);
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.getElementById("theme-btn").innerHTML = state.theme === "dark" ? ICON_SUN : ICON_MOON;
+  }
+  applyTheme();
 
-  const viewport = document.getElementById("infinite-viewport");
-  const world = document.getElementById("world-layer");
+  const viewport = document.getElementById("viewport");
+  const world = document.getElementById("world");
 
   function updateTransform() {
     world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
     const step = 24 * state.zoom;
     viewport.style.backgroundSize = `${step}px ${step}px`;
     viewport.style.backgroundPosition = `${state.panX}px ${state.panY}px`;
-    const lbl = document.getElementById("zoom-label");
-    if (lbl) lbl.textContent = `${Math.round(state.zoom * 100)}%`;
+    document.getElementById("zoom-label").textContent = `${Math.round(state.zoom * 100)}%`;
   }
 
   function zoomAroundPoint(newZoom, clientX, clientY) {
@@ -1005,7 +1170,6 @@
     const vy = clientY - rect.top;
     const worldX = (vx - state.panX) / state.zoom;
     const worldY = (vy - state.panY) / state.zoom;
-
     state.zoom = clamped;
     state.panX = vx - worldX * state.zoom;
     state.panY = vy - worldY * state.zoom;
@@ -1015,34 +1179,29 @@
   function fitToScreen() {
     const fb = document.getElementById("flow-board");
     if (!fb) return;
-    const contentW = world.scrollWidth || fb.offsetWidth + 80;
-    const contentH = world.scrollHeight || fb.offsetHeight + 80;
+    const contentW = Math.max(fb.offsetWidth, world.scrollWidth);
+    const contentH = Math.max(fb.offsetHeight, world.scrollHeight);
     const vw = viewport.clientWidth;
-    const vh = viewport.clientHeight - 50;
+    const vh = viewport.clientHeight - 40;
     if (contentW <= 0 || vw <= 0) return;
-
-    const scaleX = (vw - 40) / contentW;
-    const scaleY = (vh - 30) / contentH;
-    // Keep readable minimum scale while fitting width cleanly
-    state.zoom = Math.min(1.05, Math.max(0.55, Math.min(scaleX, Math.max(scaleY, scaleX * 0.88))));
-    state.panX = Math.max(12, (vw - contentW * state.zoom) / 2);
-    state.panY = 14;
+    const scaleX = (vw - 36) / contentW;
+    const scaleY = (vh - 24) / contentH;
+    state.zoom = Math.min(1.0, Math.max(0.48, Math.min(scaleX, Math.max(scaleY, scaleX * 0.9))));
+    state.panX = Math.max(16, (vw - contentW * state.zoom) / 2);
+    state.panY = 12;
     updateTransform();
   }
 
-  // Infinite Canvas Drag-to-Pan (works anywhere outside textareas/buttons; click vs drag threshold = 5px)
+  // Infinite Canvas Drag-to-Pan & Immediate Wheel Zoom
   let isPointerDown = false, startX = 0, startY = 0, startPanX = 0, startPanY = 0;
   viewport.addEventListener("mousedown", (e) => {
     if (e.button !== 0 && e.button !== 1) return;
     if (e.button === 0 && e.target.closest("textarea, input, button, select")) return;
     isPointerDown = true;
     state.wasDragged = false;
-    startX = e.clientX;
-    startY = e.clientY;
-    startPanX = state.panX;
-    startPanY = state.panY;
+    startX = e.clientX; startY = e.clientY;
+    startPanX = state.panX; startPanY = state.panY;
   });
-
   window.addEventListener("mousemove", (e) => {
     if (!isPointerDown) return;
     const dx = e.clientX - startX;
@@ -1057,21 +1216,15 @@
       updateTransform();
     }
   });
-
   window.addEventListener("mouseup", () => {
     isPointerDown = false;
     viewport.classList.remove("panning");
   });
-
-  // Immediate Wheel Zoom on Canvas (except when hovering scrollable textarea)
   viewport.addEventListener("wheel", (e) => {
     const ta = e.target.closest("textarea");
-    if (ta && ta.scrollHeight > ta.clientHeight) {
-      return; // allow normal text scroll inside multi-line textarea
-    }
+    if (ta && ta.scrollHeight > ta.clientHeight) return;
     e.preventDefault();
-    const factor = Math.exp(-e.deltaY * 0.0014);
-    zoomAroundPoint(state.zoom * factor, e.clientX, e.clientY);
+    zoomAroundPoint(state.zoom * Math.exp(-e.deltaY * 0.0014), e.clientX, e.clientY);
   }, { passive: false });
 
   document.getElementById("zoom-in-btn").addEventListener("click", () => {
@@ -1087,11 +1240,41 @@
     zoomAroundPoint(1, r.left + r.width / 2, r.top + r.height / 2);
   });
   document.getElementById("zoom-fit-btn").addEventListener("click", fitToScreen);
-
   document.getElementById("theme-btn").addEventListener("click", () => {
     state.theme = state.theme === "light" ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", state.theme);
     try { localStorage.setItem("gb2_theme", state.theme); } catch {}
+    applyTheme();
+  });
+
+  document.getElementById("rev-trigger").addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("rev-popover").classList.toggle("open");
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".popover-wrap")) {
+      document.getElementById("rev-popover").classList.remove("open");
+    }
+  });
+  document.getElementById("diff-base-select").addEventListener("change", (e) => {
+    state.diffBaseRev = e.target.value;
+    fetchState(true);
+  });
+
+  document.getElementById("history-toggle-btn").addEventListener("click", () => {
+    state.historyOpen = !state.historyOpen;
+    document.getElementById("history-panel").classList.toggle("open", state.historyOpen);
+  });
+  document.getElementById("stitcher-trigger").addEventListener("click", () => {
+    document.getElementById("stitcher-popover").classList.toggle("open");
+  });
+  document.getElementById("stitcher-close-btn").addEventListener("click", () => {
+    document.getElementById("stitcher-popover").classList.remove("open");
+  });
+  document.getElementById("drawer-close-btn").addEventListener("click", () => {
+    state.selectedNodeId = null;
+    document.getElementById("drawer").classList.remove("open");
+    document.body.classList.remove("drawer-is-open");
+    document.querySelectorAll(".card.selected").forEach(el => el.classList.remove("selected"));
   });
 
   function showToast(msg) {
@@ -1111,7 +1294,7 @@
   }
 
   function renderMarkdown(md) {
-    if (!md) return '<p style="color:var(--text-faint);">추가 상세 노트가 없습니다.</p>';
+    if (!md) return '<p style="color:var(--ink-muted);">추가 상세 노트가 없습니다.</p>';
     const lines = String(md).replace(/\r\n/g, "\n").split("\n");
     let html = "", inCode = false, codeBuf = [], inList = false, tableBuf = [];
     const flushList = () => { if (inList) { html += "</ul>"; inList = false; } };
@@ -1153,7 +1336,7 @@
     return html;
   }
 
-  // Answers & Stitcher
+  // Answers & Prompt Stitcher
   function loadAnswers(boardDir, rev) {
     state.storageKey = `gb2_ans_${boardDir || "default"}_r${rev || 1}`;
     try {
@@ -1197,18 +1380,10 @@
 
   function refreshStitcher() {
     const count = Object.values(state.answers).filter(v => v && v.trim()).length;
-    const stitcher = document.getElementById("stitcher");
-    document.getElementById("stitcher-title").textContent = `✍️ 작성한 답변 프롬프트 (${count}건)`;
+    document.getElementById("stitcher-count").textContent = String(count);
     const preview = document.getElementById("stitch-preview");
     if (document.activeElement !== preview) preview.value = buildStitchedPrompt();
-    const isMin = stitcher.classList.contains("minimized");
-    document.getElementById("stitcher-toggle-lbl").textContent = isMin ? "펼치기 ▴" : "접기 ▾";
   }
-
-  document.getElementById("stitcher-header").addEventListener("click", () => {
-    document.getElementById("stitcher").classList.toggle("minimized");
-    refreshStitcher();
-  });
 
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); }
@@ -1226,35 +1401,22 @@
     const text = document.getElementById("stitch-preview").value.trim() || buildStitchedPrompt().trim();
     if (!text) { showToast("먼저 질문 말풍선에 답변을 작성해 주세요."); return; }
     await copyText(text);
-    showToast("답변 프롬프트가 복사되었습니다! 채팅창에 붙여넣으세요.");
+    showToast("답변 프롬프트를 복사했습니다.");
   });
 
   document.getElementById("clear-answers-btn").addEventListener("click", () => {
     state.answers = {};
     try { localStorage.removeItem(state.storageKey); } catch {}
-    document.querySelectorAll(".reply-textarea").forEach(ta => { ta.value = ""; });
-    document.querySelectorAll(".speech-bubble").forEach(b => {
+    document.querySelectorAll(".reply-textarea").forEach(ta => {
+      ta.value = "";
+      ta.style.height = "auto";
+    });
+    document.querySelectorAll(".grill-card").forEach(b => {
       b.classList.remove("has-answer", "is-skipped");
     });
-    document.querySelectorAll(".skip-btn.active").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".ghost-btn.active").forEach(b => b.classList.remove("active"));
     refreshStitcher();
-  });
-
-  document.getElementById("history-toggle-btn").addEventListener("click", () => {
-    state.historyOpen = !state.historyOpen;
-    document.getElementById("history-panel").classList.toggle("open", state.historyOpen);
-  });
-
-  document.getElementById("drawer-close-btn").addEventListener("click", () => {
-    state.selectedNodeId = null;
-    document.getElementById("drawer").classList.remove("open");
-    document.body.classList.remove("drawer-is-open");
-    document.querySelectorAll(".d-node.selected").forEach(el => el.classList.remove("selected"));
-  });
-
-  document.getElementById("diff-base-select").addEventListener("change", (e) => {
-    state.diffBaseRev = e.target.value;
-    fetchState(true);
+    showToast("답변을 초기화했습니다.");
   });
 
   // Hover Impact Highlighting
@@ -1305,75 +1467,55 @@
     const bubble = document.createElement("div");
     const savedAns = state.answers[pin.id] || "";
     const isSkipped = savedAns.trim() === SKIP_TEXT;
-    bubble.className = `speech-bubble ${hasTail ? "has-tail" : ""} ${savedAns.trim() ? "has-answer" : ""} ${isSkipped ? "is-skipped" : ""}`;
+    const isProposal = pin.kind === "proposal";
+    bubble.className = `grill-card ${isProposal ? "kind-proposal" : ""} ${hasTail ? "has-tail" : ""} ${savedAns.trim() ? "has-answer" : ""} ${isSkipped ? "is-skipped" : ""}`;
     bubble.dataset.nodeId = pin.id;
 
     const breaths = getBubbleBreaths(pin);
     let recText = pin.recommendation || "";
+    let recLabel = "추천 방향";
     if (!recText && (pin.options || []).length) {
-      recText = "검토할 방향:\n" + pin.options.map(o => `• ${o.label}${o.effect ? " — " + o.effect : ""}`).join("\n");
+      recLabel = "검토할 방향";
+      recText = pin.options.map(o => `- ${o.label}${o.effect ? " — " + o.effect : ""}`).join("\n");
     }
 
-    const header = document.createElement("div");
-    header.className = "bubble-header";
-    header.innerHTML = `
-      <div class="bubble-meta">
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span class="bubble-badge">💬 ${escapeHtml(pin.kind === "proposal" ? "스펙 변경 제안 " + pin.id : "질문 " + pin.id)}</span>
-          ${pin.anchor ? `<span class="mono" style="font-size:11px; color:var(--text-muted);">→ ${escapeHtml(pin.anchor)}</span>` : ""}
+    const threadHtml = breaths.map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`).join("");
+    const recHtml = recText
+      ? `<div class="grill-rec"><span class="grill-rec-label">${escapeHtml(recLabel)}</span>${escapeHtml(recText).replace(/\n/g, "<br/>")}</div>`
+      : "";
+    const kickerText = isProposal ? "스펙 변경 제안" : "결정 필요";
+    const anchorHtml = pin.anchor ? `<span class="grill-anchor-ref mono">→ ${escapeHtml(pin.anchor)}</span>` : "";
+
+    bubble.innerHTML = `
+      <div class="grill-head">
+        <div class="grill-head-row">
+          <span class="grill-kicker"><span class="status-dot"></span><span class="mono">${escapeHtml(pin.id)}</span> · ${kickerText} ${anchorHtml}</span>
+          <span class="answered-badge">${isSkipped ? "추천 위임" : "작성됨"}</span>
         </div>
-        <span class="bubble-answered-pill">${isSkipped ? "⏭ 추천 위임" : "✓ 답변 작성됨"}</span>
+        <h4 class="grill-title">${escapeHtml(pin.title)}</h4>
       </div>
-      <h3 class="bubble-title">${escapeHtml(pin.title)}</h3>
+      ${(threadHtml || recHtml) ? `<div class="grill-body">${threadHtml ? `<div class="grill-thread">${threadHtml}</div>` : ""}${recHtml}</div>` : ""}
+      ${pin.ask ? `<div class="grill-ask">${escapeHtml(pin.ask)}</div>` : ""}
+      <div class="grill-reply">
+        <div class="reply-field-wrap">
+          <textarea class="reply-textarea" placeholder="직접 답변을 입력하세요">${escapeHtml(savedAns)}</textarea>
+          <div class="reply-actions">
+            <span>입력 시 자동 저장</span>
+            <button type="button" class="ghost-btn ${isSkipped ? "active" : ""}">추천대로 패스</button>
+          </div>
+        </div>
+      </div>
     `;
-    bubble.appendChild(header);
 
-    if (breaths.length) {
-      const threadDiv = document.createElement("div");
-      threadDiv.className = "bubble-thread";
-      breaths.forEach(p => {
-        const para = document.createElement("p");
-        para.className = "thread-breath";
-        para.innerHTML = escapeHtml(p).replace(/\n/g, "<br/>");
-        threadDiv.appendChild(para);
-      });
-      bubble.appendChild(threadDiv);
-    }
+    const ta = bubble.querySelector(".reply-textarea");
+    const skipBtn = bubble.querySelector(".ghost-btn");
+    const pillEl = bubble.querySelector(".answered-badge");
 
-    if (recText) {
-      const recDiv = document.createElement("div");
-      recDiv.className = "bubble-rec";
-      const prefix = recText.startsWith("검토할 방향:") ? "" : "<strong>👉 추천 방향:</strong> ";
-      recDiv.innerHTML = prefix + escapeHtml(recText).replace(/\n/g, "<br/>");
-      bubble.appendChild(recDiv);
-    }
-
-    if (pin.ask) {
-      const askDiv = document.createElement("div");
-      askDiv.className = "bubble-ask";
-      askDiv.textContent = pin.ask;
-      bubble.appendChild(askDiv);
-    }
-
-    const replyBox = document.createElement("div");
-    replyBox.className = "bubble-reply-box";
-
-    const toolbar = document.createElement("div");
-    toolbar.className = "reply-toolbar";
-    toolbar.innerHTML = `<span>✍️ 직접 답변</span>`;
-
-    const skipBtn = document.createElement("button");
-    skipBtn.className = `skip-btn ${isSkipped ? "active" : ""}`;
-    skipBtn.textContent = "⏭ 패스 (추천대로 위임)";
-    toolbar.appendChild(skipBtn);
-    replyBox.appendChild(toolbar);
-
-    const ta = document.createElement("textarea");
-    ta.className = "reply-textarea";
-    ta.placeholder = "여기에 내 생각이나 결정을 편하게 적어주세요…";
-    ta.value = savedAns;
-
-    const pillEl = header.querySelector(".bubble-answered-pill");
+    const autoSize = () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.max(58, ta.scrollHeight) + "px";
+    };
+    requestAnimationFrame(autoSize);
 
     skipBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1386,97 +1528,124 @@
         ta.value = SKIP_TEXT;
         skipBtn.classList.add("active");
         bubble.classList.add("has-answer", "is-skipped");
-        pillEl.textContent = "⏭ 추천 위임";
+        pillEl.textContent = "추천 위임";
         saveAnswer(pin.id, SKIP_TEXT);
       }
+      autoSize();
+      requestAnimationFrame(drawFlowArrows);
     });
 
     ta.addEventListener("input", (e) => {
+      autoSize();
       const val = e.target.value;
       const nowSkip = val.trim() === SKIP_TEXT;
       skipBtn.classList.toggle("active", nowSkip);
       bubble.classList.toggle("is-skipped", nowSkip);
       bubble.classList.toggle("has-answer", Boolean(val.trim()));
-      pillEl.textContent = nowSkip ? "⏭ 추천 위임" : "✓ 답변 작성됨";
+      pillEl.textContent = nowSkip ? "추천 위임" : "작성됨";
       saveAnswer(pin.id, val);
     });
 
-    replyBox.appendChild(ta);
-    bubble.appendChild(replyBox);
-
     bubble.addEventListener("mouseenter", () => highlightSet(getNeighborhood(pin, allNodes)));
     bubble.addEventListener("mouseleave", clearHighlight);
-
     return bubble;
   }
 
-  function createDiagramNode(node, diff, allNodes, stepLabel = "") {
+  function createDiagramNode(node, diff, allNodes, stageNum = 0) {
     const el = document.createElement("div");
     const epi = node.epistemic || "locked";
     const isAdded = (diff.added || []).includes(node.id);
     const modFields = (diff.modified || {})[node.id];
     const isMod = Boolean(modFields && Object.keys(modFields).length);
 
-    el.className = `d-node epi-${epi} kind-${node.kind}`;
-    if (node.kind === "h2" && node.exec_status === "active") el.classList.add("is-active-h2");
+    el.className = `card epi-${epi} kind-${node.kind}`;
+    if (node.kind === "h2" && node.exec_status === "active") el.classList.add("is-active");
     if (node.kind === "h2" && node.exec_status === "archived") el.classList.add("archived-h2");
     if (state.selectedNodeId === node.id) el.classList.add("selected");
     if (isAdded) el.classList.add("diff-added");
     else if (isMod) el.classList.add("diff-modified");
     el.dataset.nodeId = node.id;
 
-    const epiTagText = { locked: "확정", assumption: "AI 가정", to_be_tested: "실험 판별" }[epi] || "";
-    const roleText = node.kind === "h2"
-      ? (stepLabel || "상위 마일스톤")
-      : (node.kind === "h3" ? `↳ ${node.parent || ""} 하위 스텝` : "");
-
-    let rightBadges = `<span class="node-tag ${epi}">${escapeHtml(epiTagText)}</span>`;
+    let badgesHtml = "";
     if (node.zone === "milestone" && node.exec_status === "active") {
-      rightBadges = `<span class="node-tag exec-active">진행 중</span> ` + rightBadges;
+      badgesHtml += `<span class="state-pill active"><span class="status-dot"></span>진행 중</span>`;
     } else if (node.zone === "milestone" && node.exec_status === "archived") {
-      rightBadges = `<span class="node-tag exec-archived">완료 증거</span>`;
+      badgesHtml += `<span class="state-pill archived">완료 증거</span>`;
     }
-    if (isAdded) rightBadges += ` <span class="node-tag exec-active">+NEW</span>`;
-    else if (isMod) rightBadges += ` <span class="node-tag assumption">~수정됨</span>`;
+    if (epi === "assumption") {
+      badgesHtml += `<span class="state-pill assumption"><span class="status-dot"></span>AI 가정</span>`;
+    } else if (epi === "to_be_tested") {
+      badgesHtml += `<span class="state-pill to_be_tested"><span class="status-dot"></span>실험 판별</span>`;
+    }
+    if (isAdded) badgesHtml += `<span class="state-pill diff-new">+NEW</span>`;
+    else if (isMod) badgesHtml += `<span class="state-pill diff-mod">수정됨</span>`;
 
     const summaryLine = (node.kind === "h2" && node.exec_status === "archived" && node.evidence)
       ? node.evidence.summary
       : node.summary;
 
-    // Show clean cross-reference chips instead of messy dashed lines everywhere
+    const metricsHtml = (node.kind === "h2" && node.exec_status === "archived" && node.evidence && node.evidence.metrics && Object.keys(node.evidence.metrics).length)
+      ? `<div class="evidence-metrics">${Object.entries(node.evidence.metrics).map(([k, v]) => `<span class="metric-chip mono">${escapeHtml(k)}=${escapeHtml(v)}</span>`).join("")}</div>`
+      : "";
+
     const crossTargets = (node.links || [])
       .filter(l => l.kind === "verifies" || l.kind === "feeds")
       .map(l => l.to);
     const refHtml = crossTargets.length
-      ? `<div class="node-ref-row">${crossTargets.map(t => `<span class="ref-chip mono">연결 → ${escapeHtml(t)}</span>`).join("")}</div>`
+      ? `<div class="card-refs">${crossTargets.map(t => `<span class="ref-link">↗ ${escapeHtml(t)}</span>`).join("")}</div>`
       : "";
 
-    el.innerHTML = `
-      <div class="node-head">
-        <div class="node-role-wrap">
-          <span class="node-id mono">${escapeHtml(node.id)}</span>
-          ${roleText ? `<span class="role-label">${escapeHtml(roleText)}</span>` : ""}
+    if (node.kind === "h3") {
+      const icon = node.exec_status === "passed" ? ICON_CHECK
+        : node.exec_status === "active" ? ICON_ACTIVE
+        : (node.exec_status === "failed" || node.exec_status === "blocked") ? ICON_FAILED
+        : ICON_PENDING;
+      el.innerHTML = `
+        <div class="subtask-row">
+          ${icon}
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:2px;">
+              <span class="id-label mono">${escapeHtml(node.id)}</span>
+              <div class="card-meta-right">${badgesHtml}</div>
+            </div>
+            <h3 class="card-title">${escapeHtml(node.title)}</h3>
+            ${summaryLine ? `<p class="card-summary">${escapeHtml(summaryLine)}</p>` : ""}
+            ${refHtml}
+          </div>
         </div>
-        <div>${rightBadges}</div>
-      </div>
-      <h3 class="node-title">${escapeHtml(node.title)}</h3>
-      ${summaryLine ? `<p class="node-summary">${escapeHtml(summaryLine)}</p>` : ""}
-      ${refHtml}
-    `;
+      `;
+    } else if (node.kind === "h2") {
+      const num = String(stageNum || 1).padStart(2, "0");
+      el.innerHTML = `
+        <div class="card-meta">
+          <div class="card-meta-left"><span class="stage-eyebrow">STAGE ${num} · <span class="mono">${escapeHtml(node.id)}</span></span></div>
+          <div class="card-meta-right">${badgesHtml}</div>
+        </div>
+        <h3 class="card-title">${escapeHtml(node.title)}</h3>
+        ${summaryLine ? `<p class="card-summary">${escapeHtml(summaryLine)}</p>` : ""}
+        ${metricsHtml}
+        ${refHtml}
+        ${node.gate ? `<div class="stage-gate"><span class="stage-gate-label">Gate</span><span>${escapeHtml(node.gate)}</span></div>` : ""}
+      `;
+    } else {
+      el.innerHTML = `
+        <div class="card-meta">
+          <div class="card-meta-left"><span class="id-label mono">${escapeHtml(node.id)}</span></div>
+          <div class="card-meta-right">${badgesHtml}</div>
+        </div>
+        <h3 class="card-title">${escapeHtml(node.title)}</h3>
+        ${summaryLine ? `<p class="card-summary">${escapeHtml(summaryLine)}</p>` : ""}
+        ${refHtml}
+      `;
+    }
 
     if (epi === "assumption") {
       const savedAns = state.answers[node.id] || "";
       const isOpen = Boolean(state.openAssumeInputs[node.id] || savedAns.trim());
       const toggleBtn = document.createElement("button");
-      toggleBtn.className = "assume-reply-toggle";
-      toggleBtn.textContent = savedAns.trim() ? "✓ 가정 코멘트 작성됨" : "✍️ 이 가정에 직접 코멘트";
-      toggleBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        state.openAssumeInputs[node.id] = !state.openAssumeInputs[node.id];
-        box.style.display = state.openAssumeInputs[node.id] ? "block" : "none";
-        if (state.openAssumeInputs[node.id]) ta.focus();
-      });
-      el.appendChild(toggleBtn);
+      toggleBtn.type = "button";
+      toggleBtn.className = "assume-note-btn";
+      toggleBtn.textContent = savedAns.trim() ? "코멘트 작성됨" : "가정에 코멘트 남기기";
 
       const box = document.createElement("div");
       box.style.display = isOpen ? "block" : "none";
@@ -1484,20 +1653,30 @@
       const ta = document.createElement("textarea");
       ta.className = "reply-textarea";
       ta.style.minHeight = "48px";
-      ta.placeholder = "이 가정을 고치거나 확정할 의견을 적어주세요…";
+      ta.placeholder = "이 가정을 고치거나 확정할 의견을 입력하세요";
       ta.value = savedAns;
       ta.addEventListener("input", e => {
+        ta.style.height = "auto";
+        ta.style.height = Math.max(48, ta.scrollHeight) + "px";
         saveAnswer(node.id, e.target.value);
-        toggleBtn.textContent = e.target.value.trim() ? "✓ 가정 코멘트 작성됨" : "✍️ 이 가정에 직접 코멘트";
+        toggleBtn.textContent = e.target.value.trim() ? "코멘트 작성됨" : "가정에 코멘트 남기기";
+      });
+      toggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.openAssumeInputs[node.id] = !state.openAssumeInputs[node.id];
+        box.style.display = state.openAssumeInputs[node.id] ? "block" : "none";
+        if (state.openAssumeInputs[node.id]) ta.focus();
+        requestAnimationFrame(drawFlowArrows);
       });
       box.appendChild(ta);
+      el.appendChild(toggleBtn);
       el.appendChild(box);
     }
 
     el.addEventListener("mouseenter", () => highlightSet(getNeighborhood(node, allNodes)));
     el.addEventListener("mouseleave", clearHighlight);
-    el.addEventListener("click", () => {
-      if (state.wasDragged) return;
+    el.addEventListener("click", (e) => {
+      if (state.wasDragged || e.target.closest("textarea, button")) return;
       openDrawer(node.id);
     });
     return el;
@@ -1518,7 +1697,7 @@
     const node = (state.apiData.board.nodes || []).find(n => n.id === nodeId);
     if (!node) return;
     state.selectedNodeId = nodeId;
-    document.querySelectorAll(".d-node").forEach(el => {
+    document.querySelectorAll(".card").forEach(el => {
       el.classList.toggle("selected", el.dataset.nodeId === nodeId);
     });
 
@@ -1527,9 +1706,9 @@
     document.body.classList.add("drawer-is-open");
 
     document.getElementById("drawer-badges").innerHTML = `
-      <span class="node-id mono">${escapeHtml(node.id)}</span>
-      <span class="pill">${escapeHtml(node.zone)} / ${escapeHtml(node.kind)}</span>
-      <span class="pill">${escapeHtml(node.epistemic)}</span>
+      <span class="meta-tag mono">${escapeHtml(node.id)}</span>
+      <span class="meta-tag">${escapeHtml(node.zone)} / ${escapeHtml(node.kind)}</span>
+      <span class="meta-tag">${escapeHtml(node.epistemic || "locked")}</span>
     `;
     document.getElementById("drawer-title").textContent = node.title;
 
@@ -1546,16 +1725,19 @@
     }
     if (node.summary || node.gate || node.branch_on_fail) {
       html += `<div class="drawer-sec"><div class="drawer-lbl">검증 기준 및 요약</div>`;
-      if (node.summary) html += `<p><strong>요약:</strong> ${escapeHtml(node.summary)}</p>`;
-      if (node.gate) html += `<p><strong>통과 게이트:</strong> <code>${escapeHtml(node.gate)}</code></p>`;
-      if (node.branch_on_fail) html += `<p><strong>실패 시 분기:</strong> ${escapeHtml(node.branch_on_fail)}</p>`;
+      if (node.summary) html += `<p style="margin:0 0 8px 0;"><strong>요약:</strong> ${escapeHtml(node.summary)}</p>`;
+      if (node.gate) html += `<p style="margin:0 0 8px 0;"><strong>통과 게이트:</strong> <code>${escapeHtml(node.gate)}</code></p>`;
+      if (node.branch_on_fail) html += `<p style="margin:0;"><strong>실패 시 분기:</strong> ${escapeHtml(node.branch_on_fail)}</p>`;
       html += `</div>`;
     }
     if (node.evidence) {
       const ev = node.evidence;
-      html += `<div class="drawer-sec"><div class="drawer-lbl">완료 증거 (Frozen Evidence)</div><p>${escapeHtml(ev.summary || "")}</p>`;
+      html += `<div class="drawer-sec"><div class="drawer-lbl">완료 증거 (Frozen Evidence)</div><p style="margin:0 0 8px 0;">${escapeHtml(ev.summary || "")}</p>`;
       if (ev.metrics && Object.keys(ev.metrics).length) {
-        html += `<div class="mono">` + Object.entries(ev.metrics).map(([k, v]) => `<code>${escapeHtml(k)}=${escapeHtml(v)}</code>`).join(" ") + `</div>`;
+        html += `<div class="evidence-metrics">` + Object.entries(ev.metrics).map(([k, v]) => `<span class="metric-chip mono">${escapeHtml(k)}=${escapeHtml(v)}</span>`).join("") + `</div>`;
+      }
+      if (ev.artifacts && ev.artifacts.length) {
+        html += `<div style="margin-top:8px; font-size:12px; color:var(--ink-secondary);">산출물: ` + ev.artifacts.map(a => `<code>${escapeHtml(a)}</code>`).join(", ") + `</div>`;
       }
       html += `</div>`;
     }
@@ -1563,55 +1745,74 @@
     document.getElementById("drawer-body").innerHTML = html;
   }
 
-  // Draw Clean Flow Arrows:
-  // 1) Solid visible arrows for Main Causal Spine (Premises Group -> Stage 1 -> Stage 2 -> ... -> Goals Group)
-  // 2) Hidden-at-rest cross-links that light up smoothly ONLY on hover!
+  /* ===================================================================
+     PRECISION DOUBLE-BEND S-CURVE ARROWS
+     - Straight exit stub + smooth double-bend S-curve + straight entry stub
+     - Horizontally aligned group bridge anchors
+     - Top-arch routing for long non-adjacent cross-links (zero card overlap)
+     =================================================================== */
   function drawFlowArrows() {
     const svg = document.getElementById("edge-svg");
     if (!svg || !state.apiData || !state.apiData.board) return;
 
     svg.innerHTML = `
       <defs>
-        <marker id="arrow-head" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--spine-arrow)" />
+        <marker id="arrow-head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 2 2.2 L 10 6 L 2 9.8" fill="none" stroke="var(--arrow-rest)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
         </marker>
-        <marker id="arrow-head-hot" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--hover-arrow)" />
+        <marker id="arrow-head-hot" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M 2 2.2 L 10 6 L 2 9.8" fill="none" stroke="var(--arrow-hot)" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" />
         </marker>
       </defs>
     `;
 
-    const worldRect = world.getBoundingClientRect();
+    const wr = world.getBoundingClientRect();
     const z = state.zoom || 1;
     const nodes = (state.apiData.board.nodes || []).filter(n => n.zone !== "killed");
 
-    function anchorPt(el, side) {
+    const box = (el) => {
       const r = el.getBoundingClientRect();
-      const left = (r.left - worldRect.left) / z;
-      const right = (r.right - worldRect.left) / z;
-      const top = (r.top - worldRect.top) / z;
-      const bottom = (r.bottom - worldRect.top) / z;
-      if (side === "left") return { x: left, y: (top + bottom) / 2 };
-      if (side === "right") return { x: right, y: (top + bottom) / 2 };
-      if (side === "top") return { x: (left + right) / 2, y: top };
-      return { x: (left + right) / 2, y: bottom };
-    }
+      return {
+        l: (r.left - wr.left) / z,
+        r: (r.right - wr.left) / z,
+        t: (r.top - wr.top) / z,
+        b: (r.bottom - wr.top) / z,
+        cy: ((r.top + r.bottom) / 2 - wr.top) / z,
+        cx: ((r.left + r.right) / 2 - wr.left) / z,
+      };
+    };
 
-    function addCurve(fromEl, toEl, fromId, toId, cls) {
-      const rFrom = fromEl.getBoundingClientRect();
-      const rTo = toEl.getBoundingClientRect();
-      let p1, p2, d;
-      if (rFrom.left <= rTo.left) {
-        p1 = anchorPt(fromEl, "right");
-        p2 = anchorPt(toEl, "left");
-        const dx = Math.max(36, Math.abs(p2.x - p1.x) * 0.45);
-        d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x - 4} ${p2.y}`;
+    const makeDoubleBendSCurve = (x1, y1, x2, y2, dir) => {
+      const dy = y2 - y1;
+      const absDx = Math.abs(x2 - x1);
+      if (Math.abs(dy) < 2) return `M ${x1} ${y1} L ${x2} ${y2}`;
+      const stub = Math.min(16, absDx * 0.20);
+      const sx = x1 + dir * stub;
+      const ex = x2 - dir * stub;
+      const midX = (sx + ex) / 2;
+      return `M ${x1} ${y1} L ${sx} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
+    };
+
+    const addEdge = (p1, p2, dir, fromId, toId, cls, isArch = false) => {
+      let d;
+      if (isArch) {
+        const archY = Math.min(p1.t, p2.t) - 44;
+        const r = 14;
+        const dx = p2.cx - p1.cx;
+        const sdir = dx >= 0 ? 1 : -1;
+        d = [
+          `M ${p1.cx} ${p1.t}`,
+          `L ${p1.cx} ${archY + r}`,
+          `Q ${p1.cx} ${archY}, ${p1.cx + sdir * r} ${archY}`,
+          `L ${p2.cx - sdir * r} ${archY}`,
+          `Q ${p2.cx} ${archY}, ${p2.cx} ${archY + r}`,
+          `L ${p2.cx} ${p2.t - 2}`,
+        ].join(" ");
       } else {
-        p1 = anchorPt(fromEl, "left");
-        p2 = anchorPt(toEl, "right");
-        const dx = Math.max(36, Math.abs(p1.x - p2.x) * 0.45);
-        d = `M ${p1.x} ${p1.y} C ${p1.x - dx} ${p1.y}, ${p2.x + dx} ${p2.y}, ${p2.x + 4} ${p2.y}`;
+        const endX = p2.x - dir * 2;
+        d = makeDoubleBendSCurve(p1.x, p1.y, endX, p2.y, dir);
       }
+
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", d);
       path.setAttribute("class", `flow-edge ${cls}`);
@@ -1619,45 +1820,64 @@
       if (fromId) path.dataset.from = fromId;
       if (toId) path.dataset.to = toId;
       svg.appendChild(path);
-    }
+    };
 
-    // 1. Solid Spine Arrows: H2 depends_on H2
+    // 1. Main horizontal H2 spine arrows
     nodes.forEach(n => {
       if (n.zone !== "milestone" || n.kind !== "h2") return;
-      const nEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(n.id)}"]`);
+      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(n.id)}"]`);
       if (!nEl) return;
       (n.links || []).forEach(l => {
         if (l.kind !== "depends_on") return;
-        const preEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(l.to)}"]`);
-        if (preEl) addCurve(preEl, nEl, l.to, n.id, "spine-main");
+        const preEl = world.querySelector(`.card[data-node-id="${CSS.escape(l.to)}"]`);
+        if (!preEl) return;
+        const bf = box(preEl), bt = box(nEl);
+        const ltr = bf.l <= bt.l;
+        addEdge(
+          { x: ltr ? bf.r : bf.l, y: bf.cy },
+          { x: ltr ? bt.l : bt.r, y: bt.cy },
+          ltr ? 1 : -1, l.to, n.id, "spine-main"
+        );
       });
     });
 
-    // 2. Single clean bridge arrow from Premises Box -> First Stage H2, and Last Stage H2 -> Goals Box
-    const premBox = document.getElementById("premises-group-box");
-    const goalsBox = document.getElementById("goals-group-box");
+    // 2. Group bridges aligned cleanly to the H2 spine height
+    const premBox = document.getElementById("premises-zone");
+    const goalsBox = document.getElementById("goals-zone");
     const firstStageH2 = world.querySelector('[data-stage-first="true"]');
     const lastStageH2 = world.querySelector('[data-stage-last="true"]');
-    if (premBox && firstStageH2) addCurve(premBox, firstStageH2, "", "", "group-bridge");
-    if (lastStageH2 && goalsBox) addCurve(lastStageH2, goalsBox, "", "", "group-bridge");
+    if (premBox && firstStageH2) {
+      const bp = box(premBox), bh = box(firstStageH2);
+      const yAnchor = Math.max(bp.t + 32, Math.min(bp.b - 32, bh.cy));
+      addEdge({ x: bp.r, y: yAnchor }, { x: bh.l, y: bh.cy }, 1, "", "", "group-bridge");
+    }
+    if (lastStageH2 && goalsBox) {
+      const bh = box(lastStageH2), bg = box(goalsBox);
+      const yAnchor = Math.max(bg.t + 32, Math.min(bg.b - 32, bh.cy));
+      addEdge({ x: bh.r, y: bh.cy }, { x: bg.l, y: yAnchor }, 1, "", "", "group-bridge");
+    }
 
-    // 3. Cross-links (verifies / feeds): invisible at rest, illuminated on hover!
-    const premiseKinds = new Set(["invariant", "context"]);
+    // 3. Cross-links (visible on hover; long non-adjacent links arch cleanly over top)
     nodes.forEach(n => {
       if (n.zone === "grill") return;
-      const nEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(n.id)}"]`);
+      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(n.id)}"]`);
       if (!nEl) return;
       (n.links || []).forEach(l => {
         if (l.kind !== "verifies" && l.kind !== "feeds") return;
         const target = nodes.find(x => x.id === l.to);
         if (!target || target.zone === "grill") return;
-        const tEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(target.id)}"]`);
+        const tEl = world.querySelector(`.card[data-node-id="${CSS.escape(target.id)}"]`);
         if (!tEl) return;
-        if (target.zone === "spec" && premiseKinds.has(target.kind)) {
-          addCurve(tEl, nEl, target.id, n.id, "cross-link");
-        } else {
-          addCurve(nEl, tEl, n.id, target.id, "cross-link");
-        }
+        const b1 = box(nEl), b2 = box(tEl);
+        const leftBox = b1.l <= b2.l ? b1 : b2;
+        const rightBox = b1.l <= b2.l ? b2 : b1;
+        const gapX = rightBox.l - leftBox.r;
+        const isLongSpan = gapX > 260;
+        addEdge(
+          isLongSpan ? leftBox : { x: leftBox.r, y: leftBox.cy },
+          isLongSpan ? rightBox : { x: rightBox.l, y: rightBox.cy },
+          1, n.id, target.id, "cross-link", isLongSpan
+        );
       });
     });
   }
@@ -1677,25 +1897,28 @@
 
     document.getElementById("board-title").textContent = board.title || "grill-board";
     const phasePill = document.getElementById("phase-pill");
-    phasePill.className = `pill phase-${board.phase}`;
-    phasePill.textContent = {
-      grilling: "심문 중 (GRILLING)",
+    phasePill.className = `meta-tag phase-${board.phase}`;
+    const phaseLabel = {
+      grilling: "심문 중",
       executing: "동결 · 실행 중",
-      revising_spec: "스펙 변경 심문 중",
+      revising_spec: "스펙 개정 중",
     }[board.phase] || board.phase;
+    phasePill.innerHTML = `<span class="status-dot"></span>${escapeHtml(phaseLabel)}`;
 
     document.getElementById("version-pill").textContent =
-      `${board.spec_version || "v0.1"} · r${board.revision}${data.is_historical ? " (과거)" : ""}`;
+      `${board.spec_version || "v0.1"}${data.is_historical ? " (과거)" : ""}`;
 
     const activeNodes = allNodes.filter(n => n.zone !== "killed");
     const grillCnt = activeNodes.filter(n => n.zone === "grill").length;
     const assumeCnt = activeNodes.filter(n => n.epistemic === "assumption").length;
+    const tbtCnt = activeNodes.filter(n => n.epistemic === "to_be_tested").length;
     const readiness = data.freeze_readiness || { ready: false };
 
-    document.getElementById("stats-wrap").innerHTML = `
-      <span class="stat-chip ${grillCnt ? "hot-grill" : ""}">💬 질문 말풍선 ${grillCnt}</span>
-      <span class="stat-chip">노란 가정 ${assumeCnt}</span>
-      ${board.phase === "grilling" && readiness.ready ? `<span class="stat-chip ready">✓ 동결 가능</span>` : ""}
+    document.getElementById("stats-row").innerHTML = `
+      <span class="stat-item"><span class="status-dot dot-grill"></span>질문 <strong>${grillCnt}</strong></span>
+      <span class="stat-item"><span class="status-dot dot-assume"></span>가정 <strong>${assumeCnt}</strong></span>
+      <span class="stat-item"><span class="status-dot dot-tbt"></span>실험 <strong>${tbtCnt}</strong></span>
+      ${board.phase === "grilling" && readiness.ready ? `<span class="meta-tag ready">동결 가능</span>` : ""}
     `;
 
     const tamperBanner = document.getElementById("tamper-banner");
@@ -1707,21 +1930,24 @@
       tamperBanner.classList.remove("visible");
     }
 
-    const track = document.getElementById("timeline-track");
-    track.innerHTML = "";
+    // Snapshots popover + Diff select
     const snaps = data.snapshots || [];
-    snaps.forEach((s, idx) => {
-      const isLast = idx === snaps.length - 1;
+    document.getElementById("rev-trigger").textContent = `r${board.revision || 1}`;
+    const revList = document.getElementById("rev-list");
+    revList.innerHTML = "";
+    snaps.slice().reverse().forEach((s, idxRev) => {
+      const isLast = idxRev === 0;
       const isCur = state.selectedRev === null ? isLast : state.selectedRev === s.revision;
       const b = document.createElement("button");
-      b.className = `rev-btn ${isCur ? "active" : ""}`;
-      b.textContent = `r${s.revision}${isLast ? " (LIVE)" : ""}`;
-      b.title = s.summary || s.action_type;
+      b.type = "button";
+      b.className = `rev-item ${isCur ? "active" : ""}`;
+      b.innerHTML = `<span class="mono">r${s.revision}${isLast ? " · LIVE" : ""}</span><span class="rev-item-summary">${escapeHtml(s.summary || s.action_type || "")}</span>`;
       b.addEventListener("click", () => {
         state.selectedRev = isLast ? null : s.revision;
+        document.getElementById("rev-popover").classList.remove("open");
         fetchState(true);
       });
-      track.appendChild(b);
+      revList.appendChild(b);
     });
 
     const diffSelect = document.getElementById("diff-base-select");
@@ -1797,53 +2023,48 @@
 
     const hasPinsIn = (arr) => arr.some(n => (pinsByAnchor.get(n.id) || []).length > 0);
 
-    // 1. Left Endpoint Group: Premises & Constraints
+    // 1. Left Column: Premises & Constraints
     if (premises.length) {
       const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn(premises) ? "grill-wide" : ""}`;
-      const grp = document.createElement("div");
-      grp.className = "endpoint-group";
-      grp.id = "premises-group-box";
-      grp.innerHTML = `<div class="col-lane-tag">📥 전제 · 경계 조건</div>`;
+      col.className = `flow-col ${hasPinsIn(premises) ? "has-grill" : ""}`;
+      const zone = document.createElement("div");
+      zone.className = "lane-zone";
+      zone.id = "premises-zone";
+      zone.innerHTML = `<div class="lane-eyebrow"><span>전제 · 경계</span><span class="mono">${premises.length}</span></div>`;
       premises.forEach(n => {
         const el = createDiagramNode(n, diff, allNodes);
-        grp.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+        zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
       });
-      col.appendChild(grp);
+      col.appendChild(zone);
       flowBoard.appendChild(col);
     }
 
-    // 2. Center Milestone Flow Columns: H2 Spine + Solid Tree Connector to H3 Sub-steps
+    // 2. Center Milestone Flow Columns: H2 Stages + H3 Subtask Rail
     const sortedStages = [...stagesMap.keys()].sort((a, b) => a - b);
     sortedStages.forEach((sIdx, stepNum) => {
       const stageH2s = stagesMap.get(sIdx) || [];
       const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(h2.id) || []);
       const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "grill-wide" : ""}`;
-      col.innerHTML = `<div class="col-lane-tag">⚡ 실행 단계 ${stepNum + 1}</div>`;
+      col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "has-grill" : ""}`;
 
       stageH2s.forEach((h2, hIdx) => {
         const unit = document.createElement("div");
-        unit.className = "h2-stage-unit";
+        unit.className = "stage-unit";
 
-        const h2El = createDiagramNode(h2, diff, allNodes, `STEP ${stepNum + 1}`);
+        const h2El = createDiagramNode(h2, diff, allNodes, stepNum + 1);
         if (stepNum === 0 && hIdx === 0) h2El.dataset.stageFirst = "true";
         if (stepNum === sortedStages.length - 1 && hIdx === 0) h2El.dataset.stageLast = "true";
-
         unit.appendChild(wrapNodeAndSpeechBubbles(h2El, h2.id, pinsByAnchor, allNodes));
 
         const kids = h3ByParent.get(h2.id) || [];
         if (kids.length) {
-          const tree = document.createElement("div");
-          tree.className = "h3-tree-children";
+          const rail = document.createElement("div");
+          rail.className = "subtask-rail";
           kids.forEach(h3 => {
-            const itemWrap = document.createElement("div");
-            itemWrap.className = "h3-tree-item";
             const h3El = createDiagramNode(h3, diff, allNodes);
-            itemWrap.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
-            tree.appendChild(itemWrap);
+            rail.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
           });
-          unit.appendChild(tree);
+          unit.appendChild(rail);
         }
         col.appendChild(unit);
       });
@@ -1851,42 +2072,42 @@
       flowBoard.appendChild(col);
     });
 
-    // 3. Right Endpoint Group: Targets & Deliverables
+    // 3. Right Column: Goals & Deliverables
     if (goals.length) {
       const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn(goals) ? "grill-wide" : ""}`;
-      const grp = document.createElement("div");
-      grp.className = "endpoint-group";
-      grp.id = "goals-group-box";
-      grp.innerHTML = `<div class="col-lane-tag">🎯 목표 게이트 · 최종 산출물</div>`;
+      col.className = `flow-col ${hasPinsIn(goals) ? "has-grill" : ""}`;
+      const zone = document.createElement("div");
+      zone.className = "lane-zone";
+      zone.id = "goals-zone";
+      zone.innerHTML = `<div class="lane-eyebrow"><span>목표 · 산출물</span><span class="mono">${goals.length}</span></div>`;
       goals.forEach(n => {
         const el = createDiagramNode(n, diff, allNodes);
-        grp.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+        zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
       });
-      col.appendChild(grp);
+      col.appendChild(zone);
       flowBoard.appendChild(col);
     }
 
     // Bottom History Dock
     const killedNodes = allNodes.filter(n => n.zone === "killed");
     const specHist = board.spec_history || [];
-    document.getElementById("history-toggle-btn").textContent =
-      `🕓 기각·해소 이력 (${killedNodes.length}건)${specHist.length ? ` · 스펙 버전 ${specHist.length}` : ""} ▴`;
+    document.getElementById("history-label").textContent =
+      `이력 ${killedNodes.length}${specHist.length ? ` · 스펙 v${specHist.length}` : ""}`;
     const histPanel = document.getElementById("history-panel");
     let hHtml = "";
     if (specHist.length) {
-      hHtml += `<div style="margin-bottom:8px;"><strong>스펙 버전 이력:</strong><br/>` +
-        specHist.map(h => `• <code>${escapeHtml(h.version)}</code>: ${escapeHtml(h.reason)}`).join("<br/>") + `</div>`;
+      hHtml += `<div style="margin-bottom:10px;"><strong style="color:var(--ink);">스펙 버전 이력</strong><div style="margin-top:4px; color:var(--ink-secondary);">` +
+        specHist.map(h => `<div><code class="mono">${escapeHtml(h.version)}</code> — ${escapeHtml(h.reason)}</div>`).join("") + `</div></div>`;
     }
     if (killedNodes.length) {
-      hHtml += `<div><strong>기각·해소된 항목:</strong><br/>` +
+      hHtml += `<div><strong style="color:var(--ink);">기각·해소된 항목</strong>` +
         killedNodes.slice().reverse().map(k =>
-          `<div style="margin-top:5px; padding-top:5px; border-top:1px dashed var(--border);">` +
-          `<strong class="mono">[${escapeHtml(k.id)}]</strong> <strong>${escapeHtml(k.title)}</strong><br/>` +
-          `<span style="color:var(--text-muted);">${escapeHtml(k.killed_reason || k.summary || "")}</span></div>`
+          `<div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--line);">` +
+          `<span class="mono" style="font-size:11px; color:var(--ink-muted);">[${escapeHtml(k.id)}]</span> <strong>${escapeHtml(k.title)}</strong>` +
+          `<div style="color:var(--ink-secondary); margin-top:2px;">${escapeHtml(k.killed_reason || k.summary || "")}</div></div>`
         ).join("") + `</div>`;
     } else if (!specHist.length) {
-      hHtml = `<div style="color:var(--text-faint);">아직 기각되거나 해소된 항목이 없습니다.</div>`;
+      hHtml = `<div style="color:var(--ink-muted);">아직 기각되거나 해소된 항목이 없습니다.</div>`;
     }
     histPanel.innerHTML = hHtml;
 
@@ -1907,7 +2128,7 @@
 
   function setSyncPill(mode, text) {
     const el = document.getElementById("sync-pill");
-    el.className = `sync-pill ${mode === "live" ? "" : mode}`;
+    el.className = `live-badge ${mode === "live" ? "" : mode}`;
     document.getElementById("sync-text").textContent = text;
   }
 
@@ -1920,24 +2141,24 @@
       const res = await fetch("/api/state" + (params.toString() ? "?" + params.toString() : ""), { cache: "no-store" });
       const data = await res.json();
       if (!data.ok) {
-        if (data.updating) setSyncPill("updating", "AI 갱신 중…");
+        if (data.updating) setSyncPill("updating", "갱신 중");
         return;
       }
-      setSyncPill(data.updating ? "updating" : "live", data.updating ? "AI 갱신 중…" : "LIVE");
+      setSyncPill(data.updating ? "updating" : "live", data.updating ? "갱신 중" : "LIVE");
       renderDiagram(data);
     } catch {
-      setSyncPill("offline", "재연결 중…");
+      setSyncPill("offline", "재연결 중");
     }
   }
 
   const es = new EventSource("/events");
   es.addEventListener("connected", () => { setSyncPill("live", "LIVE"); fetchState(true); });
-  es.addEventListener("updating", () => setSyncPill("updating", "AI 갱신 중…"));
+  es.addEventListener("updating", () => setSyncPill("updating", "갱신 중"));
   es.addEventListener("update", () => {
     if (state.selectedRev === null) fetchState(true);
-    else setSyncPill("live", "새 리비전 도착 (LIVE 클릭)");
+    else setSyncPill("live", "새 리비전 도착");
   });
-  es.onerror = () => setSyncPill("offline", "재연결 중…");
+  es.onerror = () => setSyncPill("offline", "재연결 중");
 
   window.addEventListener("resize", () => requestAnimationFrame(drawFlowArrows));
   updateTransform();
