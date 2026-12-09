@@ -1,6 +1,6 @@
 {
   "name": "grill-board",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "연구·개발 스펙 2D 무한 캔버스 심문 보드와 살아 있는 마일스톤(Frozen Spec + Rolling Milestone + 스레드식 말풍선 직접 답변)",
   "author": {

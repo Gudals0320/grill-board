@@ -2,7 +2,7 @@
 <html lang="ko" data-theme="light">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>grill-board · Infinite 2D Flow &amp; Grill Canvas</title>
 <style>
   /* ===================================================================
@@ -1013,6 +1013,189 @@
     z-index: 80;
   }
   .toast.show { opacity: 1; }
+
+  /* ===================================================================
+     MOBILE VIEW MODE TOGGLE & RESPONSIVE LAYOUT (<= 768px)
+     - 1-finger pan + 2-finger pinch-to-zoom on canvas
+     - Optional 1-tap vertical List mode for effortless one-thumb reading
+     - Zero bottom-bar overlap, bottom-sheet drawer, iOS 16px input guard
+     =================================================================== */
+  .mobile-stats-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    z-index: 38;
+    flex-shrink: 0;
+  }
+  .view-mode-seg {
+    display: none;
+    align-items: center;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .view-mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .view-mode-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .drawer-grabber {
+    display: none;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    margin: 8px auto 0 auto;
+    flex-shrink: 0;
+  }
+
+  /* Vertical List Reading Mode (Mobile-friendly one-thumb scroll) */
+  body.list-mode .viewport {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    cursor: default;
+    background-image: none;
+  }
+  body.list-mode .world {
+    position: relative;
+    transform: none !important;
+    width: 100%;
+  }
+  body.list-mode #edge-svg { display: none; }
+  body.list-mode .unanchored-row {
+    padding: 16px 14px 0 14px;
+    flex-direction: column;
+    gap: 14px;
+  }
+  body.list-mode .unanchored-row .grill-card { width: 100%; }
+  body.list-mode .flow-board {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding: 14px 14px calc(92px + env(safe-area-inset-bottom, 0px)) 14px;
+    width: 100%;
+  }
+  body.list-mode .flow-col,
+  body.list-mode .flow-col.has-grill {
+    width: 100%;
+  }
+  body.list-mode .hud-zoom-group { display: none !important; }
+
+  @media (max-width: 768px) {
+    .topbar {
+      height: 46px;
+      padding: 0 12px;
+      gap: 8px;
+    }
+    .topbar-center { display: none; }
+    .topbar-left { gap: 6px; flex: 1; }
+    .topbar-right { gap: 4px; flex-shrink: 0; }
+    .board-title { font-size: 13.5px; max-width: 155px; }
+    #version-pill { display: none; }
+    .live-badge #sync-text { display: none; }
+    .live-badge { padding: 3px 2px; }
+    .topbar-right .v-sep { display: none; }
+
+    .mobile-stats-bar { display: flex; }
+    .view-mode-seg { display: inline-flex; }
+
+    .history-dock {
+      left: 10px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .dock-pill {
+      height: 36px;
+      padding: 0 11px;
+      font-size: 11.5px;
+    }
+    .history-panel {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+      width: auto;
+      max-width: none;
+      margin-bottom: 0;
+    }
+
+    .hud-center {
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      padding: 3px 5px;
+    }
+    .hud-center #zoom-out-btn,
+    .hud-center #zoom-in-btn,
+    .hud-center #zoom-reset-btn,
+    .hud-center .v-sep {
+      display: none;
+    }
+    .hud-zoom { min-width: 36px; font-size: 11px; }
+    .hud-btn { padding: 5px 8px; font-size: 11.5px; }
+
+    .stitcher-dock {
+      right: 10px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    body.drawer-is-open .stitcher-dock { right: 10px; }
+    .stitcher-trigger {
+      height: 36px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+    .stitcher-trigger .stitcher-label-full { display: none; }
+    .stitcher-popover {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+      width: auto;
+      max-width: none;
+      margin-bottom: 0;
+    }
+
+    /* Bottom-Sheet Drawer on Mobile */
+    .drawer {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 76vh;
+      border-left: none;
+      border-top: 1px solid var(--line);
+      border-radius: 18px 18px 0 0;
+      transform: translateY(105%);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .drawer.open { transform: translateY(0); }
+    .drawer-grabber { display: block; }
+    .drawer-head { padding: 12px 16px; }
+    .drawer-body { padding: 14px 16px; }
+
+    /* Prevent iOS Safari input auto-zoom */
+    .reply-textarea, .stitch-preview { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -1048,6 +1231,14 @@
   </div>
 </header>
 
+<div class="mobile-stats-bar" id="mobile-stats-bar">
+  <div class="stat-row" id="mobile-stats-row" style="gap:10px; font-size:11.5px;"></div>
+  <div class="view-mode-seg" id="view-mode-seg" role="tablist" aria-label="보기 모드">
+    <button type="button" class="view-mode-btn active" data-view-mode="canvas">캔버스</button>
+    <button type="button" class="view-mode-btn" data-view-mode="list">목록</button>
+  </div>
+</div>
+
 <div class="tamper-banner" id="tamper-banner">
   <strong>SPEC MUTATION DETECTED — 동결(Locked) 스펙 무단 변조 감지:</strong>
   <span id="tamper-text"></span>
@@ -1063,6 +1254,7 @@
   </main>
 
   <aside class="drawer" id="drawer">
+    <div class="drawer-grabber"></div>
     <div class="drawer-head">
       <div>
         <div id="drawer-badges" style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;"></div>
@@ -1084,7 +1276,7 @@
   </button>
 </div>
 
-<div class="hud-center">
+<div class="hud-center hud-zoom-group">
   <button class="hud-btn" id="zoom-out-btn" aria-label="축소">−</button>
   <span class="hud-zoom mono" id="zoom-label">100%</span>
   <button class="hud-btn" id="zoom-in-btn" aria-label="확대">+</button>
@@ -1111,7 +1303,7 @@
     </div>
   </div>
   <button class="stitcher-trigger" id="stitcher-trigger">
-    <span>답변 프롬프트</span>
+    <span><span class="stitcher-label-full">답변 </span>프롬프트</span>
     <span class="stitcher-count" id="stitcher-count">0</span>
   </button>
 </div>
@@ -1144,7 +1336,29 @@
     openAssumeInputs: {},
     storageKey: "gb2_answers_default",
     historyOpen: false,
+    viewMode: "canvas",
   };
+
+  function isMobileViewport() {
+    return window.matchMedia("(max-width: 768px)").matches;
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode === "list" ? "list" : "canvas";
+    document.body.classList.toggle("list-mode", state.viewMode === "list");
+    document.querySelectorAll(".view-mode-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.viewMode === state.viewMode);
+    });
+    if (state.viewMode === "canvas") {
+      requestAnimationFrame(() => {
+        fitToScreen();
+        drawFlowArrows();
+      });
+    }
+  }
+  document.querySelectorAll(".view-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => setViewMode(btn.dataset.viewMode));
+  });
 
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
@@ -1164,7 +1378,8 @@
   }
 
   function zoomAroundPoint(newZoom, clientX, clientY) {
-    const clamped = Math.min(2.2, Math.max(0.35, newZoom));
+    const minZoom = isMobileViewport() ? 0.14 : 0.35;
+    const clamped = Math.min(2.4, Math.max(minZoom, newZoom));
     const rect = viewport.getBoundingClientRect();
     const vx = clientX - rect.left;
     const vy = clientY - rect.top;
@@ -1177,6 +1392,7 @@
   }
 
   function fitToScreen() {
+    if (state.viewMode === "list") return;
     const fb = document.getElementById("flow-board");
     if (!fb) return;
     const contentW = Math.max(fb.offsetWidth, world.scrollWidth);
@@ -1184,17 +1400,20 @@
     const vw = viewport.clientWidth;
     const vh = viewport.clientHeight - 40;
     if (contentW <= 0 || vw <= 0) return;
-    const scaleX = (vw - 36) / contentW;
-    const scaleY = (vh - 24) / contentH;
-    state.zoom = Math.min(1.0, Math.max(0.48, Math.min(scaleX, Math.max(scaleY, scaleX * 0.9))));
-    state.panX = Math.max(16, (vw - contentW * state.zoom) / 2);
-    state.panY = 12;
+    const mobile = isMobileViewport();
+    const scaleX = (vw - (mobile ? 20 : 36)) / contentW;
+    const scaleY = (vh - (mobile ? 48 : 24)) / contentH;
+    const minFit = mobile ? 0.14 : 0.48;
+    state.zoom = Math.min(1.0, Math.max(minFit, Math.min(scaleX, Math.max(scaleY, scaleX * 0.9))));
+    state.panX = Math.max(mobile ? 8 : 16, (vw - contentW * state.zoom) / 2);
+    state.panY = mobile ? 10 : 12;
     updateTransform();
   }
 
-  // Infinite Canvas Drag-to-Pan & Immediate Wheel Zoom
+  // Infinite Canvas: Mouse Drag-to-Pan, Wheel Zoom, 1-Finger Touch Pan + Inertia, 2-Finger Pinch-to-Zoom, Double-Tap
   let isPointerDown = false, startX = 0, startY = 0, startPanX = 0, startPanY = 0;
   viewport.addEventListener("mousedown", (e) => {
+    if (state.viewMode === "list") return;
     if (e.button !== 0 && e.button !== 1) return;
     if (e.button === 0 && e.target.closest("textarea, input, button, select")) return;
     isPointerDown = true;
@@ -1221,11 +1440,159 @@
     viewport.classList.remove("panning");
   });
   viewport.addEventListener("wheel", (e) => {
+    if (state.viewMode === "list") return;
     const ta = e.target.closest("textarea");
     if (ta && ta.scrollHeight > ta.clientHeight) return;
     e.preventDefault();
     zoomAroundPoint(state.zoom * Math.exp(-e.deltaY * 0.0014), e.clientX, e.clientY);
   }, { passive: false });
+
+  // Touch Gestures: 1-finger pan with smooth momentum + 2-finger pinch-to-zoom & simultaneous pan
+  let touchMode = "none"; // "pan" | "pinch" | "none"
+  let tStartX = 0, tStartY = 0, tStartPanX = 0, tStartPanY = 0;
+  let lastTouchX = 0, lastTouchY = 0, lastTouchTime = 0;
+  let velX = 0, velY = 0, momentumRaf = 0;
+  let pinchStartDist = 0, pinchStartZoom = 1, pinchWorldX = 0, pinchWorldY = 0;
+  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+
+  function stopMomentum() {
+    if (momentumRaf) {
+      cancelAnimationFrame(momentumRaf);
+      momentumRaf = 0;
+    }
+  }
+
+  function startPinch(t0, t1) {
+    stopMomentum();
+    touchMode = "pinch";
+    state.wasDragged = true;
+    const rect = viewport.getBoundingClientRect();
+    const midX = (t0.clientX + t1.clientX) / 2;
+    const midY = (t0.clientY + t1.clientY) / 2;
+    pinchStartDist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+    pinchStartZoom = state.zoom;
+    pinchWorldX = (midX - rect.left - state.panX) / state.zoom;
+    pinchWorldY = (midY - rect.top - state.panY) / state.zoom;
+  }
+
+  viewport.addEventListener("touchstart", (e) => {
+    if (state.viewMode === "list") return;
+    stopMomentum();
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      startPinch(e.touches[0], e.touches[1]);
+      return;
+    }
+    if (e.touches.length === 1) {
+      if (e.target.closest("textarea, input, button, select")) {
+        touchMode = "none";
+        return;
+      }
+      const t = e.touches[0];
+      touchMode = "pan";
+      state.wasDragged = false;
+      tStartX = lastTouchX = t.clientX;
+      tStartY = lastTouchY = t.clientY;
+      tStartPanX = state.panX;
+      tStartPanY = state.panY;
+      lastTouchTime = performance.now();
+      velX = 0; velY = 0;
+    }
+  }, { passive: false });
+
+  viewport.addEventListener("touchmove", (e) => {
+    if (state.viewMode === "list") return;
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      if (touchMode !== "pinch") {
+        startPinch(e.touches[0], e.touches[1]);
+        return;
+      }
+      const t0 = e.touches[0], t1 = e.touches[1];
+      const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+      const midX = (t0.clientX + t1.clientX) / 2;
+      const midY = (t0.clientY + t1.clientY) / 2;
+      const rect = viewport.getBoundingClientRect();
+      const minZoom = isMobileViewport() ? 0.14 : 0.35;
+      const nextZoom = Math.min(2.4, Math.max(minZoom, pinchStartZoom * (dist / pinchStartDist)));
+      state.zoom = nextZoom;
+      state.panX = (midX - rect.left) - pinchWorldX * nextZoom;
+      state.panY = (midY - rect.top) - pinchWorldY * nextZoom;
+      updateTransform();
+      return;
+    }
+    if (e.touches.length === 1 && touchMode === "pan") {
+      const t = e.touches[0];
+      const dx = t.clientX - tStartX;
+      const dy = t.clientY - tStartY;
+      if (!state.wasDragged && Math.hypot(dx, dy) > 6) {
+        state.wasDragged = true;
+      }
+      if (state.wasDragged) {
+        e.preventDefault();
+        const now = performance.now();
+        const dt = Math.max(8, now - lastTouchTime);
+        velX = (t.clientX - lastTouchX) / dt * 16;
+        velY = (t.clientY - lastTouchY) / dt * 16;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+        lastTouchTime = now;
+        state.panX = tStartPanX + dx;
+        state.panY = tStartPanY + dy;
+        updateTransform();
+      }
+    }
+  }, { passive: false });
+
+  viewport.addEventListener("touchend", (e) => {
+    if (state.viewMode === "list") return;
+    if (e.touches.length === 1 && touchMode === "pinch") {
+      // Smoothly hand off from 2-finger pinch to 1-finger pan without jumping
+      const t = e.touches[0];
+      touchMode = "pan";
+      tStartX = lastTouchX = t.clientX;
+      tStartY = lastTouchY = t.clientY;
+      tStartPanX = state.panX;
+      tStartPanY = state.panY;
+      velX = 0; velY = 0;
+      return;
+    }
+    if (e.touches.length === 0) {
+      const prevMode = touchMode;
+      touchMode = "none";
+      if (prevMode === "pan" && state.wasDragged && Math.hypot(velX, velY) > 1.2) {
+        const stepMomentum = () => {
+          velX *= 0.90;
+          velY *= 0.90;
+          if (Math.hypot(velX, velY) < 0.35) { momentumRaf = 0; return; }
+          state.panX += velX;
+          state.panY += velY;
+          updateTransform();
+          momentumRaf = requestAnimationFrame(stepMomentum);
+        };
+        momentumRaf = requestAnimationFrame(stepMomentum);
+      } else if (prevMode === "pan" && !state.wasDragged && !e.target.closest(".card, .grill-card")) {
+        // Double-tap on empty canvas toggles fit <-> readable 92% zoom
+        const ct = e.changedTouches[0];
+        const now = performance.now();
+        if (ct && now - lastTapTime < 280 && Math.hypot(ct.clientX - lastTapX, ct.clientY - lastTapY) < 28) {
+          lastTapTime = 0;
+          if (state.zoom < 0.72) zoomAroundPoint(0.92, ct.clientX, ct.clientY);
+          else fitToScreen();
+        } else if (ct) {
+          lastTapTime = now;
+          lastTapX = ct.clientX;
+          lastTapY = ct.clientY;
+        }
+      }
+      setTimeout(() => { state.wasDragged = false; }, 60);
+    }
+  }, { passive: true });
+
+  viewport.addEventListener("touchcancel", () => {
+    touchMode = "none";
+    stopMomentum();
+  }, { passive: true });
 
   document.getElementById("zoom-in-btn").addEventListener("click", () => {
     const r = viewport.getBoundingClientRect();
@@ -1914,12 +2281,15 @@
     const tbtCnt = activeNodes.filter(n => n.epistemic === "to_be_tested").length;
     const readiness = data.freeze_readiness || { ready: false };
 
-    document.getElementById("stats-row").innerHTML = `
+    const statsHtml = `
       <span class="stat-item"><span class="status-dot dot-grill"></span>질문 <strong>${grillCnt}</strong></span>
       <span class="stat-item"><span class="status-dot dot-assume"></span>가정 <strong>${assumeCnt}</strong></span>
       <span class="stat-item"><span class="status-dot dot-tbt"></span>실험 <strong>${tbtCnt}</strong></span>
       ${board.phase === "grilling" && readiness.ready ? `<span class="meta-tag ready">동결 가능</span>` : ""}
     `;
+    document.getElementById("stats-row").innerHTML = statsHtml;
+    const mobileStats = document.getElementById("mobile-stats-row");
+    if (mobileStats) mobileStats.innerHTML = statsHtml;
 
     const tamperBanner = document.getElementById("tamper-banner");
     if (data.tamper_detected && (data.tamper_violations || []).length) {
@@ -2023,69 +2393,111 @@
 
     const hasPinsIn = (arr) => arr.some(n => (pinsByAnchor.get(n.id) || []).length > 0);
 
-    // 1. Left Column: Premises & Constraints
-    if (premises.length) {
-      const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn(premises) ? "has-grill" : ""}`;
-      const zone = document.createElement("div");
-      zone.className = "lane-zone";
-      zone.id = "premises-zone";
-      zone.innerHTML = `<div class="lane-eyebrow"><span>전제 · 경계</span><span class="mono">${premises.length}</span></div>`;
-      premises.forEach(n => {
-        const el = createDiagramNode(n, diff, allNodes);
-        zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+    // Pure Spec Document Mode (no H2 milestones): lay out spec groups horizontally as balanced columns
+    if (h2List.length === 0) {
+      const specNodes = activeNodes.filter(n => n.zone === "spec");
+      const kindOrder = { invariant: 0, context: 1, target: 2, deliverable: 3 };
+      const kindLabels = {
+        invariant: "불변식 · 경계",
+        context: "전제 · 가정",
+        target: "정량 목표 · SLA",
+        deliverable: "인터페이스 · 산출물",
+      };
+      const hasCustomGroups = specNodes.some(n => Boolean(n.group && n.group.trim()));
+      const colBuckets = new Map();
+      const sortedSpecs = [...specNodes].sort((a, b) => {
+        const ka = kindOrder[a.kind] ?? 9;
+        const kb = kindOrder[b.kind] ?? 9;
+        if (ka !== kb) return ka - kb;
+        return (a.order || 0) - (b.order || 0);
       });
-      col.appendChild(zone);
-      flowBoard.appendChild(col);
-    }
-
-    // 2. Center Milestone Flow Columns: H2 Stages + H3 Subtask Rail
-    const sortedStages = [...stagesMap.keys()].sort((a, b) => a - b);
-    sortedStages.forEach((sIdx, stepNum) => {
-      const stageH2s = stagesMap.get(sIdx) || [];
-      const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(h2.id) || []);
-      const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "has-grill" : ""}`;
-
-      stageH2s.forEach((h2, hIdx) => {
-        const unit = document.createElement("div");
-        unit.className = "stage-unit";
-
-        const h2El = createDiagramNode(h2, diff, allNodes, stepNum + 1);
-        if (stepNum === 0 && hIdx === 0) h2El.dataset.stageFirst = "true";
-        if (stepNum === sortedStages.length - 1 && hIdx === 0) h2El.dataset.stageLast = "true";
-        unit.appendChild(wrapNodeAndSpeechBubbles(h2El, h2.id, pinsByAnchor, allNodes));
-
-        const kids = h3ByParent.get(h2.id) || [];
-        if (kids.length) {
-          const rail = document.createElement("div");
-          rail.className = "subtask-rail";
-          kids.forEach(h3 => {
-            const h3El = createDiagramNode(h3, diff, allNodes);
-            rail.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
-          });
-          unit.appendChild(rail);
-        }
-        col.appendChild(unit);
+      sortedSpecs.forEach(n => {
+        const key = hasCustomGroups
+          ? (n.group && n.group.trim() ? n.group.trim() : (kindLabels[n.kind] || "기타 스펙"))
+          : (kindLabels[n.kind] || "기타 스펙");
+        if (!colBuckets.has(key)) colBuckets.set(key, []);
+        colBuckets.get(key).push(n);
       });
 
-      flowBoard.appendChild(col);
-    });
-
-    // 3. Right Column: Goals & Deliverables
-    if (goals.length) {
-      const col = document.createElement("div");
-      col.className = `flow-col ${hasPinsIn(goals) ? "has-grill" : ""}`;
-      const zone = document.createElement("div");
-      zone.className = "lane-zone";
-      zone.id = "goals-zone";
-      zone.innerHTML = `<div class="lane-eyebrow"><span>목표 · 산출물</span><span class="mono">${goals.length}</span></div>`;
-      goals.forEach(n => {
-        const el = createDiagramNode(n, diff, allNodes);
-        zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+      [...colBuckets.entries()].forEach(([label, items]) => {
+        const col = document.createElement("div");
+        col.className = `flow-col ${hasPinsIn(items) ? "has-grill" : ""}`;
+        const zone = document.createElement("div");
+        zone.className = "lane-zone";
+        zone.innerHTML = `<div class="lane-eyebrow"><span>${escapeHtml(label)}</span><span class="mono">${items.length}</span></div>`;
+        items.forEach(n => {
+          const el = createDiagramNode(n, diff, allNodes);
+          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+        });
+        col.appendChild(zone);
+        flowBoard.appendChild(col);
       });
-      col.appendChild(zone);
-      flowBoard.appendChild(col);
+    } else {
+      // Standard Flow Mode: Premises -> Stage H2/H3 Spine -> Goals & Deliverables
+      // 1. Left Column: Premises & Constraints
+      if (premises.length) {
+        const col = document.createElement("div");
+        col.className = `flow-col ${hasPinsIn(premises) ? "has-grill" : ""}`;
+        const zone = document.createElement("div");
+        zone.className = "lane-zone";
+        zone.id = "premises-zone";
+        zone.innerHTML = `<div class="lane-eyebrow"><span>전제 · 경계</span><span class="mono">${premises.length}</span></div>`;
+        premises.forEach(n => {
+          const el = createDiagramNode(n, diff, allNodes);
+          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+        });
+        col.appendChild(zone);
+        flowBoard.appendChild(col);
+      }
+
+      // 2. Center Milestone Flow Columns: H2 Stages + H3 Subtask Rail
+      const sortedStages = [...stagesMap.keys()].sort((a, b) => a - b);
+      sortedStages.forEach((sIdx, stepNum) => {
+        const stageH2s = stagesMap.get(sIdx) || [];
+        const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(h2.id) || []);
+        const col = document.createElement("div");
+        col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "has-grill" : ""}`;
+
+        stageH2s.forEach((h2, hIdx) => {
+          const unit = document.createElement("div");
+          unit.className = "stage-unit";
+
+          const h2El = createDiagramNode(h2, diff, allNodes, stepNum + 1);
+          if (stepNum === 0 && hIdx === 0) h2El.dataset.stageFirst = "true";
+          if (stepNum === sortedStages.length - 1 && hIdx === 0) h2El.dataset.stageLast = "true";
+          unit.appendChild(wrapNodeAndSpeechBubbles(h2El, h2.id, pinsByAnchor, allNodes));
+
+          const kids = h3ByParent.get(h2.id) || [];
+          if (kids.length) {
+            const rail = document.createElement("div");
+            rail.className = "subtask-rail";
+            kids.forEach(h3 => {
+              const h3El = createDiagramNode(h3, diff, allNodes);
+              rail.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
+            });
+            unit.appendChild(rail);
+          }
+          col.appendChild(unit);
+        });
+
+        flowBoard.appendChild(col);
+      });
+
+      // 3. Right Column: Goals & Deliverables
+      if (goals.length) {
+        const col = document.createElement("div");
+        col.className = `flow-col ${hasPinsIn(goals) ? "has-grill" : ""}`;
+        const zone = document.createElement("div");
+        zone.className = "lane-zone";
+        zone.id = "goals-zone";
+        zone.innerHTML = `<div class="lane-eyebrow"><span>목표 · 산출물</span><span class="mono">${goals.length}</span></div>`;
+        goals.forEach(n => {
+          const el = createDiagramNode(n, diff, allNodes);
+          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+        });
+        col.appendChild(zone);
+        flowBoard.appendChild(col);
+      }
     }
 
     // Bottom History Dock
