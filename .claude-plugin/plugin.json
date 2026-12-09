@@ -1,0 +1,20 @@
+{
+  "name": "grill-board",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "연구·개발 스펙 2D 무한 캔버스 심문 보드와 살아 있는 마일스톤(Frozen Spec + Rolling Milestone + 스레드식 말풍선 직접 답변)",
+  "author": {
+    "name": "Gudals0320"
+  },
+  "homepage": "https://github.com/Gudals0320/grill-board",
+  "repository": "https://github.com/Gudals0320/grill-board",
+  "keywords": [
+    "spec",
+    "milestone",
+    "grill-me",
+    "canvas",
+    "planning",
+    "research",
+    "agent-skill"
+  ]
+}

@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>grill-board · Infinite 2D Flow &amp; Grill Canvas</title>
+<style>
+  :root {
+    --canvas-bg: #f8fafc;
+    --dot-color: rgba(15, 23, 42, 0.09);
+    --panel-bg: #ffffff;
+    --subtle-bg: #f1f5f9;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-faint: #94a3b8;
+    --border: #cbd5e1;
+    --border-strong: #64748b;
+
+    /* Locked: same full size, calm muted contrast */
+    --locked-bg: rgba(255, 255, 255, 0.86);
+    --locked-border: #cbd5e1;
+    --locked-title: #334155;
+    --locked-sub: #64748b;
+
+    /* H2 Spine Accent */
+    --h2-accent: #334155;
+    --h2-active-accent: #0f766e;
+    --tree-line: #94a3b8;
+
+    /* Assumption */
+    --assume-bg: #fffdf5;
+    --assume-border: #d97706;
+    --assume-pill-bg: #fef3c7;
+    --assume-pill-fg: #92400e;
+
+    /* To-Be-Tested */
+    --tbt-bg: #f5f9ff;
+    --tbt-border: #2563eb;
+    --tbt-pill-bg: #dbeafe;
+    --tbt-pill-fg: #1e40af;
+
+    /* Grill Speech Bubble */
+    --grill-bg: #ffffff;
+    --grill-border: #e11d48;
+    --grill-header-bg: #fff1f2;
+    --grill-rec-bg: #fffbeb;
+    --grill-rec-border: #f59e0b;
+
+    --spine-arrow: #475569;
+    --hover-arrow: #e11d48;
+
+    --shadow-node: 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-h2: 0 6px 18px rgba(15, 23, 42, 0.08);
+    --shadow-bubble: 0 12px 28px rgba(225, 29, 72, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+    --shadow-float: 0 14px 34px rgba(15, 23, 42, 0.16);
+  }
+
+  html[data-theme="dark"] {
+    --canvas-bg: #0b1120;
+    --dot-color: rgba(255, 255, 255, 0.065);
+    --panel-bg: #131c2e;
+    --subtle-bg: #1c273d;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-faint: #64748b;
+    --border: #293548;
+    --border-strong: #64748b;
+
+    --locked-bg: rgba(19, 28, 46, 0.78);
+    --locked-border: #293548;
+    --locked-title: #cbd5e1;
+    --locked-sub: #64748b;
+
+    --h2-accent: #64748b;
+    --h2-active-accent: #14b8a6;
+    --tree-line: #475569;
+
+    --assume-bg: #221b10;
+    --assume-border: #f59e0b;
+    --assume-pill-bg: #452c07;
+    --assume-pill-fg: #fcd34d;
+
+    --tbt-bg: #111f38;
+    --tbt-border: #3b82f6;
+    --tbt-pill-bg: #1e3a8a;
+    --tbt-pill-fg: #bfdbfe;
+
+    --grill-bg: #171826;
+    --grill-border: #f43f5e;
+    --grill-header-bg: #2c1320;
+    --grill-rec-bg: #261f10;
+    --grill-rec-border: #f59e0b;
+
+    --spine-arrow: #94a3b8;
+    --hover-arrow: #fb7185;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--canvas-bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  code, pre, .mono {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+
+  /* Top Bar */
+  .topbar {
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 30;
+    flex-shrink: 0;
+  }
+  .topbar-left, .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .board-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--subtle-bg);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .pill.phase-grilling { background: #e11d48; color: #fff; border-color: transparent; }
+  .pill.phase-executing { background: #0f766e; color: #fff; border-color: transparent; }
+  .pill.phase-revising_spec { background: #7c3aed; color: #fff; border-color: transparent; }
+
+  .stat-chip {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--text-muted);
+    background: var(--subtle-bg);
+  }
+  .stat-chip.hot-grill { color: #e11d48; background: #ffe4e6; font-weight: 800; }
+  html[data-theme="dark"] .stat-chip.hot-grill { background: #3b121f; color: #fda4af; }
+  .stat-chip.ready { color: #15803d; background: #dcfce7; font-weight: 800; }
+
+  .btn-sm {
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-sm:hover { border-color: var(--border-strong); }
+
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--subtle-bg);
+    border: 1px solid var(--border);
+  }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+  .sync-pill.updating { border-color: #f59e0b; color: #d97706; }
+  .sync-pill.updating .sync-dot { background: #f59e0b; animation: pulse 0.9s infinite; }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.4; }
+  }
+
+  /* Timeline Bar */
+  .timeline-bar {
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 4px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 11px;
+    z-index: 25;
+    flex-shrink: 0;
+  }
+  .timeline-track { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+  .rev-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rev-btn.active { background: var(--text); color: var(--panel-bg); border-color: var(--text); }
+
+  .tamper-banner {
+    background: #b91c1c;
+    color: #fff;
+    padding: 9px 18px;
+    font-size: 12px;
+    display: none;
+    z-index: 29;
+    flex-shrink: 0;
+  }
+  .tamper-banner.visible { display: block; }
+
+  /* TRUE INFINITE 2D CANVAS (No Scrollbars!) */
+  .workspace-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  .infinite-viewport {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background-color: var(--canvas-bg);
+    /* Ultra-subtle 0.75px dots so they never distract from text */
+    background-image: radial-gradient(circle, var(--dot-color) 0.8px, transparent 0.85px);
+    background-size: 24px 24px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .infinite-viewport.panning {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .world-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  #edge-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+  }
+
+  /* Clean Solid Main Spine Arrows Only at Rest; Cross-Links Appear Only on Hover! */
+  .flow-edge {
+    fill: none;
+    stroke: var(--spine-arrow);
+    stroke-width: 2.4;
+    opacity: 0.72;
+    transition: opacity 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+  }
+  .flow-edge.group-bridge {
+    stroke-width: 2;
+    opacity: 0.45;
+  }
+  .flow-edge.cross-link {
+    stroke: var(--hover-arrow);
+    stroke-width: 2.2;
+    stroke-dasharray: 6 4;
+    opacity: 0; /* Hidden at rest — zero spaghetti! Lights up on hover! */
+  }
+  .flow-edge.highlighted {
+    stroke: var(--hover-arrow) !important;
+    stroke-width: 3 !important;
+    opacity: 0.96 !important;
+  }
+  .world-layer.impact-mode .flow-edge:not(.highlighted) {
+    opacity: 0.10;
+  }
+
+  /* Wider Horizontal Flow Layout */
+  .flow-board {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    gap: 84px;
+    padding: 40px;
+  }
+
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 348px;
+    flex-shrink: 0;
+  }
+  .flow-col.grill-wide {
+    width: 392px;
+  }
+
+  /* Group Container Frame for Left (Premises) and Right (Goals/Deliverables) */
+  .endpoint-group {
+    background: rgba(148, 163, 184, 0.06);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .col-lane-tag {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .node-cluster {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+  }
+
+  /* UNMISTAKABLE PARENT (H2) -> CHILD (H3) TREE CONNECTOR */
+  .h2-stage-unit {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .h3-tree-children {
+    position: relative;
+    margin-top: 16px;
+    margin-left: 26px;
+    padding-left: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  /* Solid vertical trunk from bottom of H2 down to last H3 */
+  .h3-tree-children::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -16px;
+    bottom: 28px;
+    width: 2.5px;
+    background: var(--tree-line);
+    border-radius: 2px;
+  }
+  .h3-tree-item {
+    position: relative;
+  }
+  /* Solid horizontal elbow arm into each H3 card */
+  .h3-tree-item::before {
+    content: "";
+    position: absolute;
+    left: -22px;
+    top: 26px;
+    width: 22px;
+    height: 2.5px;
+    background: var(--tree-line);
+  }
+  /* Small connection dot at the H3 card port */
+  .h3-tree-item::after {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 23.5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tree-line);
+  }
+
+  /* Diagram Cards (Wider 348px + word-break: keep-all for clean Korean wrapping) */
+  .d-node {
+    background: var(--panel-bg);
+    border: 1.8px solid var(--border-strong);
+    border-radius: 13px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-node);
+    cursor: pointer;
+    transition: opacity 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    position: relative;
+    word-break: keep-all;
+  }
+  .d-node:hover {
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
+  }
+  .d-node.selected {
+    outline: 3px solid #6366f1;
+    outline-offset: 2px;
+  }
+
+  /* Parent H2 Card looks clearly like a Primary Stage Header Card */
+  .d-node.kind-h2 {
+    border-top: 5px solid var(--h2-accent);
+    box-shadow: var(--shadow-h2);
+    padding-top: 13px;
+  }
+  .d-node.kind-h2.is-active-h2 {
+    border-top-color: var(--h2-active-accent);
+  }
+  /* Child H3 Card looks clearly like a nested sub-step */
+  .d-node.kind-h3 {
+    border-radius: 11px;
+    padding: 12px 14px;
+  }
+
+  /* Locked keeps full diagram size, calm low-contrast palette */
+  .d-node.epi-locked {
+    background: var(--locked-bg);
+    border-color: var(--locked-border);
+  }
+  .d-node.kind-h2.epi-locked {
+    border-top-color: var(--h2-accent);
+  }
+  .d-node.kind-h2.epi-locked.is-active-h2 {
+    border-top-color: var(--h2-active-accent);
+  }
+  .d-node.epi-locked .node-title { color: var(--locked-title); }
+  .d-node.epi-locked .node-summary { color: var(--locked-sub); }
+
+  .d-node.epi-assumption {
+    background: var(--assume-bg);
+    border: 2px dashed var(--assume-border);
+  }
+  .d-node.epi-to_be_tested {
+    background: var(--tbt-bg);
+    border: 2px solid var(--tbt-border);
+  }
+  .d-node.archived-h2 {
+    border-color: #0d9488;
+    border-top-color: #0d9488;
+    background: rgba(13, 148, 136, 0.06);
+  }
+
+  .d-node.diff-added { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.24); }
+  .d-node.diff-modified { box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.24); }
+
+  .node-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .node-role-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .node-id {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-muted);
+    background: var(--subtle-bg);
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .role-label {
+    font-size: 10.5px;
+    font-weight: 750;
+    color: var(--text-faint);
+  }
+  .node-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .node-tag.locked { color: var(--text-faint); }
+  .node-tag.assumption { background: var(--assume-pill-bg); color: var(--assume-pill-fg); }
+  .node-tag.to_be_tested { background: var(--tbt-pill-bg); color: var(--tbt-pill-fg); }
+  .node-tag.exec-active { background: #dcfce7; color: #166534; }
+  .node-tag.exec-archived { background: #ccfbf1; color: #115e59; }
+
+  .node-title {
+    font-size: 14.5px;
+    font-weight: 760;
+    line-height: 1.4;
+    margin: 0 0 5px 0;
+    letter-spacing: -0.015em;
+  }
+  .node-summary {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    margin: 0;
+  }
+  .node-ref-row {
+    margin-top: 8px;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .ref-chip {
+    font-size: 10.5px;
+    color: var(--text-faint);
+    background: var(--subtle-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .assume-reply-toggle {
+    margin-top: 9px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--assume-border);
+    background: transparent;
+    border: 1px solid var(--assume-border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    cursor: pointer;
+  }
+
+  /* RED SPEECH BUBBLE (Threads SNS style + Direct Reply + Optional Skip/Delegate) */
+  .speech-bubble {
+    position: relative;
+    background: var(--grill-bg);
+    border: 2.2px solid var(--grill-border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-bubble);
+    margin-top: 6px;
+    z-index: 6;
+    cursor: default;
+    word-break: keep-all;
+    transition: opacity 0.15s ease;
+  }
+  .speech-bubble.is-skipped {
+    opacity: 0.62;
+    border-style: dashed;
+  }
+  .speech-bubble.has-tail::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 28px;
+    border-width: 0 10px 11px 10px;
+    border-style: solid;
+    border-color: transparent transparent var(--grill-border) transparent;
+  }
+  .speech-bubble.has-tail::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: 30px;
+    border-width: 0 8px 9px 8px;
+    border-style: solid;
+    border-color: transparent transparent var(--grill-header-bg) transparent;
+  }
+
+  .bubble-header {
+    background: var(--grill-header-bg);
+    padding: 11px 15px 10px 15px;
+    border-radius: 14px 14px 0 0;
+    border-bottom: 1px solid rgba(225, 29, 72, 0.15);
+  }
+  .bubble-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .bubble-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    background: var(--grill-border);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .bubble-answered-pill {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #15803d;
+    background: #dcfce7;
+    padding: 2px 8px;
+    border-radius: 999px;
+    display: none;
+  }
+  .speech-bubble.has-answer .bubble-answered-pill { display: inline-block; }
+
+  .bubble-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    line-height: 1.4;
+    margin: 0;
+    color: var(--text);
+  }
+
+  .bubble-thread {
+    padding: 12px 15px 10px 15px;
+    font-size: 13.2px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .thread-breath {
+    margin: 0 0 10px 0;
+  }
+  .thread-breath:last-child { margin-bottom: 0; }
+
+  .bubble-rec {
+    margin: 2px 15px 11px 15px;
+    padding: 10px 12px;
+    background: var(--grill-rec-bg);
+    border-left: 3.5px solid var(--grill-rec-border);
+    border-radius: 7px;
+    font-size: 12.8px;
+    line-height: 1.56;
+    color: var(--text);
+  }
+  .bubble-ask {
+    margin: 0 15px 10px 15px;
+    font-size: 13.2px;
+    font-weight: 760;
+    line-height: 1.46;
+    color: var(--grill-border);
+  }
+
+  .bubble-reply-box {
+    padding: 10px 15px 13px 15px;
+    border-top: 1px dashed var(--border);
+    border-radius: 0 0 14px 14px;
+  }
+  .reply-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .skip-btn {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--subtle-bg);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .skip-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .skip-btn.active {
+    background: #fef3c7;
+    border-color: #d97706;
+    color: #92400e;
+  }
+
+  .reply-textarea {
+    width: 100%;
+    min-height: 62px;
+    resize: vertical;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.52;
+    background: var(--panel-bg);
+    color: var(--text);
+  }
+  .reply-textarea:focus {
+    outline: none;
+    border-color: var(--grill-border);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+  }
+
+  /* Hover Impact Highlighting */
+  .world-layer.impact-mode .d-node:not(.impact-active),
+  .world-layer.impact-mode .speech-bubble:not(.impact-active) {
+    opacity: 0.24;
+  }
+  .world-layer.impact-mode .d-node.impact-active {
+    opacity: 1;
+    border-color: var(--grill-border);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.20);
+  }
+
+  .unanchored-row {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 24px 40px 0 40px;
+  }
+  .unanchored-row .speech-bubble { width: 390px; }
+
+  /* Floating Controls / History / Drawer / Stitcher */
+  .canvas-hint {
+    position: fixed;
+    left: 18px;
+    top: 90px;
+    z-index: 24;
+    font-size: 11px;
+    color: var(--text-faint);
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(4px);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    pointer-events: none;
+  }
+  html[data-theme="dark"] .canvas-hint {
+    background: rgba(19, 28, 46, 0.75);
+  }
+
+  .history-dock {
+    position: fixed;
+    left: 18px;
+    bottom: 14px;
+    z-index: 35;
+    max-width: 540px;
+  }
+  .history-panel {
+    display: none;
+    margin-bottom: 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow-float);
+    max-height: 280px;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+  .history-panel.open { display: block; }
+
+  .drawer {
+    width: 420px;
+    max-width: 44vw;
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-float);
+    display: none;
+    flex-direction: column;
+    z-index: 28;
+    flex-shrink: 0;
+  }
+  .drawer.open { display: flex; }
+  .drawer-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .drawer-body {
+    padding: 14px 16px 100px 16px;
+    overflow-y: auto;
+    flex: 1;
+    font-size: 13px;
+    line-height: 1.58;
+  }
+  .drawer-sec { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .drawer-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-faint); margin-bottom: 5px; }
+  .diff-box { background: var(--subtle-bg); border: 1px solid #ea580c; border-radius: 7px; padding: 7px 10px; font-size: 12px; margin-bottom: 7px; }
+  .diff-before { color: #dc2626; text-decoration: line-through; }
+  .diff-after { color: #16a34a; font-weight: 600; }
+
+  .stitcher {
+    position: fixed;
+    right: 18px;
+    bottom: 14px;
+    width: 390px;
+    max-width: calc(100vw - 36px);
+    background: var(--panel-bg);
+    border: 2px solid var(--text);
+    border-radius: 12px;
+    box-shadow: var(--shadow-float);
+    z-index: 40;
+    overflow: hidden;
+    transition: right 0.16s ease;
+  }
+  @media (min-width: 1150px) {
+    body.drawer-is-open .stitcher { right: 438px; }
+  }
+  .stitcher.minimized .stitcher-body { display: none; }
+  .stitcher-header {
+    background: var(--text);
+    color: var(--panel-bg);
+    padding: 9px 13px;
+    font-size: 12.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .stitcher-body { padding: 10px 12px; }
+  .stitch-preview {
+    width: 100%;
+    height: 120px;
+    resize: vertical;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--subtle-bg);
+    color: var(--text);
+  }
+  .stitcher-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .btn-copy-main {
+    flex: 1;
+    background: #e11d48;
+    color: #fff;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-copy-main:hover { background: #be123c; }
+
+  .md-content h1, .md-content h2, .md-content h3 { margin: 10px 0 5px 0; }
+  .md-content p { margin: 6px 0; }
+  .md-content ul { margin: 6px 0; padding-left: 18px; }
+  .md-content pre { background: var(--subtle-bg); padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+  .md-content code { background: var(--subtle-bg); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  .md-content table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }
+  .md-content th, .md-content td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
+
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 60;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <h1 class="board-title" id="board-title">grill-board</h1>
+    <span class="pill" id="phase-pill">-</span>
+    <span class="pill mono" id="version-pill">-</span>
+    <div id="stats-wrap" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+  </div>
+  <div class="topbar-right">
+    <div class="sync-pill" id="sync-pill">
+      <span class="sync-dot"></span>
+      <span id="sync-text">LIVE</span>
+    </div>
+    <button class="btn-sm" id="zoom-out-btn">−</button>
+    <span class="mono" id="zoom-label" style="font-size:11px; min-width:40px; text-align:center;">100%</span>
+    <button class="btn-sm" id="zoom-in-btn">+</button>
+    <button class="btn-sm" id="zoom-fit-btn">화면 맞춤</button>
+    <button class="btn-sm" id="zoom-reset-btn">100%</button>
+    <button class="btn-sm" id="theme-btn">테마</button>
+  </div>
+</header>
+
+<div class="tamper-banner" id="tamper-banner">
+  <strong>🚨 SPEC MUTATION DETECTED — 동결(Locked) 스펙 무단 변조 감지:</strong>
+  <span id="tamper-text"></span>
+</div>
+
+<div class="timeline-bar">
+  <div style="display:flex; align-items:center; gap:8px; overflow:hidden;">
+    <span style="font-weight:700; color:var(--text-muted); white-space:nowrap;">스냅샷:</span>
+    <div class="timeline-track" id="timeline-track"></div>
+  </div>
+  <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+    <span style="color:var(--text-muted);">Diff 기준:</span>
+    <select id="diff-base-select" class="btn-sm" style="padding:2px 6px;">
+      <option value="auto">직전 턴</option>
+    </select>
+  </div>
+</div>
+
+<div class="workspace-wrap">
+  <div class="canvas-hint">드래그: 이동 · 마우스 휠: 즉시 확대/축소 · 카드 클릭: 상세 서랍</div>
+
+  <main class="infinite-viewport" id="infinite-viewport">
+    <div class="world-layer" id="world-layer">
+      <svg id="edge-svg"></svg>
+      <div class="unanchored-row" id="unanchored-row" style="display:none;"></div>
+      <div class="flow-board" id="flow-board"></div>
+    </div>
+  </main>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div>
+        <div id="drawer-badges" style="display:flex; gap:6px; margin-bottom:5px; flex-wrap:wrap;"></div>
+        <h2 id="drawer-title" style="margin:0; font-size:15px; line-height:1.35;"></h2>
+      </div>
+      <button class="btn-sm" id="drawer-close-btn">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+</div>
+
+<div class="history-dock">
+  <div class="history-panel" id="history-panel"></div>
+  <button class="btn-sm" id="history-toggle-btn" style="box-shadow:var(--shadow-node);">🕓 기각·해소 이력 (0건) ▴</button>
+</div>
+
+<div class="stitcher minimized" id="stitcher">
+  <div class="stitcher-header" id="stitcher-header">
+    <span id="stitcher-title">✍️ 작성한 답변 프롬프트 (0건)</span>
+    <span id="stitcher-toggle-lbl">펼치기 ▴</span>
+  </div>
+  <div class="stitcher-body">
+    <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">
+      말풍선에 직접 적은 답변과 질문 맥락을 이어 붙인 프롬프트입니다.
+    </div>
+    <textarea class="stitch-preview" id="stitch-preview" placeholder="빨간 질문 말풍선 안의 입력창에 답변을 직접 적어보세요."></textarea>
+    <div class="stitcher-actions">
+      <button class="btn-copy-main" id="copy-stitched-btn">답변 프롬프트 복사</button>
+      <button class="btn-sm" id="clear-answers-btn">초기화</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const SKIP_TEXT = "[패스] 지금 단계에선 덜 중요하니 추천 방향대로 진행해 줘.";
+
+  const state = {
+    apiData: null,
+    lastBoardHash: "",
+    hasInitialFitted: false,
+    selectedRev: null,
+    diffBaseRev: "auto",
+    selectedNodeId: null,
+    panX: 20,
+    panY: 16,
+    zoom: 1,
+    wasDragged: false,
+    theme: localStorage.getItem("gb2_theme") || "light",
+    answers: {},
+    openAssumeInputs: {},
+    storageKey: "gb2_answers_default",
+    historyOpen: false,
+  };
+
+  document.documentElement.setAttribute("data-theme", state.theme);
+
+  const viewport = document.getElementById("infinite-viewport");
+  const world = document.getElementById("world-layer");
+
+  function updateTransform() {
+    world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    const step = 24 * state.zoom;
+    viewport.style.backgroundSize = `${step}px ${step}px`;
+    viewport.style.backgroundPosition = `${state.panX}px ${state.panY}px`;
+    const lbl = document.getElementById("zoom-label");
+    if (lbl) lbl.textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+
+  function zoomAroundPoint(newZoom, clientX, clientY) {
+    const clamped = Math.min(2.2, Math.max(0.35, newZoom));
+    const rect = viewport.getBoundingClientRect();
+    const vx = clientX - rect.left;
+    const vy = clientY - rect.top;
+    const worldX = (vx - state.panX) / state.zoom;
+    const worldY = (vy - state.panY) / state.zoom;
+
+    state.zoom = clamped;
+    state.panX = vx - worldX * state.zoom;
+    state.panY = vy - worldY * state.zoom;
+    updateTransform();
+  }
+
+  function fitToScreen() {
+    const fb = document.getElementById("flow-board");
+    if (!fb) return;
+    const contentW = world.scrollWidth || fb.offsetWidth + 80;
+    const contentH = world.scrollHeight || fb.offsetHeight + 80;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight - 50;
+    if (contentW <= 0 || vw <= 0) return;
+
+    const scaleX = (vw - 40) / contentW;
+    const scaleY = (vh - 30) / contentH;
+    // Keep readable minimum scale while fitting width cleanly
+    state.zoom = Math.min(1.05, Math.max(0.55, Math.min(scaleX, Math.max(scaleY, scaleX * 0.88))));
+    state.panX = Math.max(12, (vw - contentW * state.zoom) / 2);
+    state.panY = 14;
+    updateTransform();
+  }
+
+  // Infinite Canvas Drag-to-Pan (works anywhere outside textareas/buttons; click vs drag threshold = 5px)
+  let isPointerDown = false, startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+  viewport.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.button === 0 && e.target.closest("textarea, input, button, select")) return;
+    isPointerDown = true;
+    state.wasDragged = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    startPanX = state.panX;
+    startPanY = state.panY;
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!isPointerDown) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!state.wasDragged && Math.hypot(dx, dy) > 5) {
+      state.wasDragged = true;
+      viewport.classList.add("panning");
+    }
+    if (state.wasDragged) {
+      state.panX = startPanX + dx;
+      state.panY = startPanY + dy;
+      updateTransform();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    isPointerDown = false;
+    viewport.classList.remove("panning");
+  });
+
+  // Immediate Wheel Zoom on Canvas (except when hovering scrollable textarea)
+  viewport.addEventListener("wheel", (e) => {
+    const ta = e.target.closest("textarea");
+    if (ta && ta.scrollHeight > ta.clientHeight) {
+      return; // allow normal text scroll inside multi-line textarea
+    }
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.0014);
+    zoomAroundPoint(state.zoom * factor, e.clientX, e.clientY);
+  }, { passive: false });
+
+  document.getElementById("zoom-in-btn").addEventListener("click", () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAroundPoint(state.zoom * 1.15, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById("zoom-out-btn").addEventListener("click", () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAroundPoint(state.zoom / 1.15, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById("zoom-reset-btn").addEventListener("click", () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAroundPoint(1, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById("zoom-fit-btn").addEventListener("click", fitToScreen);
+
+  document.getElementById("theme-btn").addEventListener("click", () => {
+    state.theme = state.theme === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", state.theme);
+    try { localStorage.setItem("gb2_theme", state.theme); } catch {}
+  });
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 1900);
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderMarkdown(md) {
+    if (!md) return '<p style="color:var(--text-faint);">추가 상세 노트가 없습니다.</p>';
+    const lines = String(md).replace(/\r\n/g, "\n").split("\n");
+    let html = "", inCode = false, codeBuf = [], inList = false, tableBuf = [];
+    const flushList = () => { if (inList) { html += "</ul>"; inList = false; } };
+    const inlineMd = (t) => escapeHtml(t)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    const flushTable = () => {
+      if (!tableBuf.length) return;
+      html += "<table>";
+      tableBuf.forEach((row, i) => {
+        if (i === 1 && /^[\s|:-]+$/.test(row)) return;
+        const cells = row.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+        const tag = i === 0 ? "th" : "td";
+        html += "<tr>" + cells.map(c => `<${tag}>${inlineMd(c)}</${tag}>`).join("") + "</tr>";
+      });
+      html += "</table>";
+      tableBuf = [];
+    };
+    for (const raw of lines) {
+      if (raw.trim().startsWith("```")) {
+        flushList(); flushTable();
+        if (!inCode) { inCode = true; codeBuf = []; }
+        else { html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`; inCode = false; }
+        continue;
+      }
+      if (inCode) { codeBuf.push(raw); continue; }
+      if (raw.trim().startsWith("|") && raw.trim().endsWith("|")) { flushList(); tableBuf.push(raw.trim()); continue; }
+      else flushTable();
+      const hm = raw.match(/^(#{1,3})\s+(.*)$/);
+      if (hm) { flushList(); html += `<h${hm[1].length}>${inlineMd(hm[2])}</h${hm[1].length}>`; continue; }
+      const lm = raw.match(/^\s*[-*]\s+(.*)$/);
+      if (lm) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inlineMd(lm[1])}</li>`; continue; }
+      flushList();
+      if (!raw.trim()) continue;
+      html += `<p>${inlineMd(raw)}</p>`;
+    }
+    flushList(); flushTable();
+    return html;
+  }
+
+  // Answers & Stitcher
+  function loadAnswers(boardDir, rev) {
+    state.storageKey = `gb2_ans_${boardDir || "default"}_r${rev || 1}`;
+    try {
+      const raw = localStorage.getItem(state.storageKey);
+      state.answers = raw ? JSON.parse(raw) : {};
+    } catch {
+      state.answers = {};
+    }
+    refreshStitcher();
+  }
+
+  function saveAnswer(nodeId, text) {
+    if (text && text.trim()) state.answers[nodeId] = text;
+    else delete state.answers[nodeId];
+    try { localStorage.setItem(state.storageKey, JSON.stringify(state.answers)); } catch {}
+    refreshStitcher();
+  }
+
+  function buildStitchedPrompt() {
+    if (!state.apiData || !state.apiData.board) return "";
+    const nodes = state.apiData.board.nodes || [];
+    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const blocks = [];
+    for (const [nid, ans] of Object.entries(state.answers)) {
+      if (!ans || !ans.trim()) continue;
+      const node = nodeMap.get(nid);
+      if (!node) {
+        blocks.push(`[${nid}]\n내 답변: ${ans.trim()}`);
+        continue;
+      }
+      const targetInfo = node.anchor ? ` (연결 노드: ${node.anchor})` : "";
+      const contextLine = node.ask || node.summary || node.title;
+      blocks.push(
+        `### [${node.id}] ${node.title}${targetInfo}\n` +
+        `> 맥락/질문: ${contextLine}\n` +
+        `내 답변: ${ans.trim()}`
+      );
+    }
+    return blocks.join("\n\n");
+  }
+
+  function refreshStitcher() {
+    const count = Object.values(state.answers).filter(v => v && v.trim()).length;
+    const stitcher = document.getElementById("stitcher");
+    document.getElementById("stitcher-title").textContent = `✍️ 작성한 답변 프롬프트 (${count}건)`;
+    const preview = document.getElementById("stitch-preview");
+    if (document.activeElement !== preview) preview.value = buildStitchedPrompt();
+    const isMin = stitcher.classList.contains("minimized");
+    document.getElementById("stitcher-toggle-lbl").textContent = isMin ? "펼치기 ▴" : "접기 ▾";
+  }
+
+  document.getElementById("stitcher-header").addEventListener("click", () => {
+    document.getElementById("stitcher").classList.toggle("minimized");
+    refreshStitcher();
+  });
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+  }
+
+  document.getElementById("copy-stitched-btn").addEventListener("click", async () => {
+    const text = document.getElementById("stitch-preview").value.trim() || buildStitchedPrompt().trim();
+    if (!text) { showToast("먼저 질문 말풍선에 답변을 작성해 주세요."); return; }
+    await copyText(text);
+    showToast("답변 프롬프트가 복사되었습니다! 채팅창에 붙여넣으세요.");
+  });
+
+  document.getElementById("clear-answers-btn").addEventListener("click", () => {
+    state.answers = {};
+    try { localStorage.removeItem(state.storageKey); } catch {}
+    document.querySelectorAll(".reply-textarea").forEach(ta => { ta.value = ""; });
+    document.querySelectorAll(".speech-bubble").forEach(b => {
+      b.classList.remove("has-answer", "is-skipped");
+    });
+    document.querySelectorAll(".skip-btn.active").forEach(b => b.classList.remove("active"));
+    refreshStitcher();
+  });
+
+  document.getElementById("history-toggle-btn").addEventListener("click", () => {
+    state.historyOpen = !state.historyOpen;
+    document.getElementById("history-panel").classList.toggle("open", state.historyOpen);
+  });
+
+  document.getElementById("drawer-close-btn").addEventListener("click", () => {
+    state.selectedNodeId = null;
+    document.getElementById("drawer").classList.remove("open");
+    document.body.classList.remove("drawer-is-open");
+    document.querySelectorAll(".d-node.selected").forEach(el => el.classList.remove("selected"));
+  });
+
+  document.getElementById("diff-base-select").addEventListener("change", (e) => {
+    state.diffBaseRev = e.target.value;
+    fetchState(true);
+  });
+
+  // Hover Impact Highlighting
+  function getNeighborhood(node, allNodes) {
+    const ids = new Set([node.id]);
+    if (node.anchor) ids.add(node.anchor);
+    if (node.parent) ids.add(node.parent);
+    (node.links || []).forEach(l => ids.add(l.to));
+    (node.options || []).forEach(o => (o.impacts || []).forEach(x => ids.add(x)));
+    allNodes.forEach(other => {
+      if (other.anchor === node.id || other.parent === node.id) ids.add(other.id);
+      (other.links || []).forEach(l => { if (l.to === node.id) ids.add(other.id); });
+    });
+    return ids;
+  }
+
+  function highlightSet(ids) {
+    if (!ids || ids.size <= 1) return;
+    world.classList.add("impact-mode");
+    world.querySelectorAll("[data-node-id]").forEach(el => {
+      el.classList.toggle("impact-active", ids.has(el.dataset.nodeId));
+    });
+    world.querySelectorAll("#edge-svg .flow-edge").forEach(p => {
+      const hit = ids.has(p.dataset.from) && ids.has(p.dataset.to);
+      p.classList.toggle("highlighted", hit);
+      p.setAttribute("marker-end", hit ? "url(#arrow-head-hot)" : "url(#arrow-head)");
+    });
+  }
+
+  function clearHighlight() {
+    world.classList.remove("impact-mode");
+    world.querySelectorAll(".impact-active").forEach(el => el.classList.remove("impact-active"));
+    world.querySelectorAll("#edge-svg .flow-edge").forEach(el => {
+      el.classList.remove("highlighted");
+      el.setAttribute("marker-end", "url(#arrow-head)");
+    });
+  }
+
+  function getBubbleBreaths(pin) {
+    if (Array.isArray(pin.thread) && pin.thread.length) return pin.thread;
+    const rawSource = (pin.body || pin.summary || "").replace(/^#{1,3}\s+.*$/gm, "").trim();
+    if (!rawSource) return pin.summary ? [pin.summary] : [];
+    const chunks = rawSource.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    return chunks.length ? chunks : (pin.summary ? [pin.summary] : []);
+  }
+
+  function createSpeechBubble(pin, allNodes, hasTail) {
+    const bubble = document.createElement("div");
+    const savedAns = state.answers[pin.id] || "";
+    const isSkipped = savedAns.trim() === SKIP_TEXT;
+    bubble.className = `speech-bubble ${hasTail ? "has-tail" : ""} ${savedAns.trim() ? "has-answer" : ""} ${isSkipped ? "is-skipped" : ""}`;
+    bubble.dataset.nodeId = pin.id;
+
+    const breaths = getBubbleBreaths(pin);
+    let recText = pin.recommendation || "";
+    if (!recText && (pin.options || []).length) {
+      recText = "검토할 방향:\n" + pin.options.map(o => `• ${o.label}${o.effect ? " — " + o.effect : ""}`).join("\n");
+    }
+
+    const header = document.createElement("div");
+    header.className = "bubble-header";
+    header.innerHTML = `
+      <div class="bubble-meta">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="bubble-badge">💬 ${escapeHtml(pin.kind === "proposal" ? "스펙 변경 제안 " + pin.id : "질문 " + pin.id)}</span>
+          ${pin.anchor ? `<span class="mono" style="font-size:11px; color:var(--text-muted);">→ ${escapeHtml(pin.anchor)}</span>` : ""}
+        </div>
+        <span class="bubble-answered-pill">${isSkipped ? "⏭ 추천 위임" : "✓ 답변 작성됨"}</span>
+      </div>
+      <h3 class="bubble-title">${escapeHtml(pin.title)}</h3>
+    `;
+    bubble.appendChild(header);
+
+    if (breaths.length) {
+      const threadDiv = document.createElement("div");
+      threadDiv.className = "bubble-thread";
+      breaths.forEach(p => {
+        const para = document.createElement("p");
+        para.className = "thread-breath";
+        para.innerHTML = escapeHtml(p).replace(/\n/g, "<br/>");
+        threadDiv.appendChild(para);
+      });
+      bubble.appendChild(threadDiv);
+    }
+
+    if (recText) {
+      const recDiv = document.createElement("div");
+      recDiv.className = "bubble-rec";
+      const prefix = recText.startsWith("검토할 방향:") ? "" : "<strong>👉 추천 방향:</strong> ";
+      recDiv.innerHTML = prefix + escapeHtml(recText).replace(/\n/g, "<br/>");
+      bubble.appendChild(recDiv);
+    }
+
+    if (pin.ask) {
+      const askDiv = document.createElement("div");
+      askDiv.className = "bubble-ask";
+      askDiv.textContent = pin.ask;
+      bubble.appendChild(askDiv);
+    }
+
+    const replyBox = document.createElement("div");
+    replyBox.className = "bubble-reply-box";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "reply-toolbar";
+    toolbar.innerHTML = `<span>✍️ 직접 답변</span>`;
+
+    const skipBtn = document.createElement("button");
+    skipBtn.className = `skip-btn ${isSkipped ? "active" : ""}`;
+    skipBtn.textContent = "⏭ 패스 (추천대로 위임)";
+    toolbar.appendChild(skipBtn);
+    replyBox.appendChild(toolbar);
+
+    const ta = document.createElement("textarea");
+    ta.className = "reply-textarea";
+    ta.placeholder = "여기에 내 생각이나 결정을 편하게 적어주세요…";
+    ta.value = savedAns;
+
+    const pillEl = header.querySelector(".bubble-answered-pill");
+
+    skipBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (ta.value.trim() === SKIP_TEXT) {
+        ta.value = "";
+        skipBtn.classList.remove("active");
+        bubble.classList.remove("has-answer", "is-skipped");
+        saveAnswer(pin.id, "");
+      } else {
+        ta.value = SKIP_TEXT;
+        skipBtn.classList.add("active");
+        bubble.classList.add("has-answer", "is-skipped");
+        pillEl.textContent = "⏭ 추천 위임";
+        saveAnswer(pin.id, SKIP_TEXT);
+      }
+    });
+
+    ta.addEventListener("input", (e) => {
+      const val = e.target.value;
+      const nowSkip = val.trim() === SKIP_TEXT;
+      skipBtn.classList.toggle("active", nowSkip);
+      bubble.classList.toggle("is-skipped", nowSkip);
+      bubble.classList.toggle("has-answer", Boolean(val.trim()));
+      pillEl.textContent = nowSkip ? "⏭ 추천 위임" : "✓ 답변 작성됨";
+      saveAnswer(pin.id, val);
+    });
+
+    replyBox.appendChild(ta);
+    bubble.appendChild(replyBox);
+
+    bubble.addEventListener("mouseenter", () => highlightSet(getNeighborhood(pin, allNodes)));
+    bubble.addEventListener("mouseleave", clearHighlight);
+
+    return bubble;
+  }
+
+  function createDiagramNode(node, diff, allNodes, stepLabel = "") {
+    const el = document.createElement("div");
+    const epi = node.epistemic || "locked";
+    const isAdded = (diff.added || []).includes(node.id);
+    const modFields = (diff.modified || {})[node.id];
+    const isMod = Boolean(modFields && Object.keys(modFields).length);
+
+    el.className = `d-node epi-${epi} kind-${node.kind}`;
+    if (node.kind === "h2" && node.exec_status === "active") el.classList.add("is-active-h2");
+    if (node.kind === "h2" && node.exec_status === "archived") el.classList.add("archived-h2");
+    if (state.selectedNodeId === node.id) el.classList.add("selected");
+    if (isAdded) el.classList.add("diff-added");
+    else if (isMod) el.classList.add("diff-modified");
+    el.dataset.nodeId = node.id;
+
+    const epiTagText = { locked: "확정", assumption: "AI 가정", to_be_tested: "실험 판별" }[epi] || "";
+    const roleText = node.kind === "h2"
+      ? (stepLabel || "상위 마일스톤")
+      : (node.kind === "h3" ? `↳ ${node.parent || ""} 하위 스텝` : "");
+
+    let rightBadges = `<span class="node-tag ${epi}">${escapeHtml(epiTagText)}</span>`;
+    if (node.zone === "milestone" && node.exec_status === "active") {
+      rightBadges = `<span class="node-tag exec-active">진행 중</span> ` + rightBadges;
+    } else if (node.zone === "milestone" && node.exec_status === "archived") {
+      rightBadges = `<span class="node-tag exec-archived">완료 증거</span>`;
+    }
+    if (isAdded) rightBadges += ` <span class="node-tag exec-active">+NEW</span>`;
+    else if (isMod) rightBadges += ` <span class="node-tag assumption">~수정됨</span>`;
+
+    const summaryLine = (node.kind === "h2" && node.exec_status === "archived" && node.evidence)
+      ? node.evidence.summary
+      : node.summary;
+
+    // Show clean cross-reference chips instead of messy dashed lines everywhere
+    const crossTargets = (node.links || [])
+      .filter(l => l.kind === "verifies" || l.kind === "feeds")
+      .map(l => l.to);
+    const refHtml = crossTargets.length
+      ? `<div class="node-ref-row">${crossTargets.map(t => `<span class="ref-chip mono">연결 → ${escapeHtml(t)}</span>`).join("")}</div>`
+      : "";
+
+    el.innerHTML = `
+      <div class="node-head">
+        <div class="node-role-wrap">
+          <span class="node-id mono">${escapeHtml(node.id)}</span>
+          ${roleText ? `<span class="role-label">${escapeHtml(roleText)}</span>` : ""}
+        </div>
+        <div>${rightBadges}</div>
+      </div>
+      <h3 class="node-title">${escapeHtml(node.title)}</h3>
+      ${summaryLine ? `<p class="node-summary">${escapeHtml(summaryLine)}</p>` : ""}
+      ${refHtml}
+    `;
+
+    if (epi === "assumption") {
+      const savedAns = state.answers[node.id] || "";
+      const isOpen = Boolean(state.openAssumeInputs[node.id] || savedAns.trim());
+      const toggleBtn = document.createElement("button");
+      toggleBtn.className = "assume-reply-toggle";
+      toggleBtn.textContent = savedAns.trim() ? "✓ 가정 코멘트 작성됨" : "✍️ 이 가정에 직접 코멘트";
+      toggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.openAssumeInputs[node.id] = !state.openAssumeInputs[node.id];
+        box.style.display = state.openAssumeInputs[node.id] ? "block" : "none";
+        if (state.openAssumeInputs[node.id]) ta.focus();
+      });
+      el.appendChild(toggleBtn);
+
+      const box = document.createElement("div");
+      box.style.display = isOpen ? "block" : "none";
+      box.style.marginTop = "8px";
+      const ta = document.createElement("textarea");
+      ta.className = "reply-textarea";
+      ta.style.minHeight = "48px";
+      ta.placeholder = "이 가정을 고치거나 확정할 의견을 적어주세요…";
+      ta.value = savedAns;
+      ta.addEventListener("input", e => {
+        saveAnswer(node.id, e.target.value);
+        toggleBtn.textContent = e.target.value.trim() ? "✓ 가정 코멘트 작성됨" : "✍️ 이 가정에 직접 코멘트";
+      });
+      box.appendChild(ta);
+      el.appendChild(box);
+    }
+
+    el.addEventListener("mouseenter", () => highlightSet(getNeighborhood(node, allNodes)));
+    el.addEventListener("mouseleave", clearHighlight);
+    el.addEventListener("click", () => {
+      if (state.wasDragged) return;
+      openDrawer(node.id);
+    });
+    return el;
+  }
+
+  function wrapNodeAndSpeechBubbles(nodeEl, nodeId, pinsByAnchor, allNodes) {
+    const pins = pinsByAnchor.get(nodeId) || [];
+    if (!pins.length) return nodeEl;
+    const cluster = document.createElement("div");
+    cluster.className = "node-cluster";
+    cluster.appendChild(nodeEl);
+    pins.forEach(pin => cluster.appendChild(createSpeechBubble(pin, allNodes, true)));
+    return cluster;
+  }
+
+  function openDrawer(nodeId) {
+    if (!state.apiData || !state.apiData.board) return;
+    const node = (state.apiData.board.nodes || []).find(n => n.id === nodeId);
+    if (!node) return;
+    state.selectedNodeId = nodeId;
+    document.querySelectorAll(".d-node").forEach(el => {
+      el.classList.toggle("selected", el.dataset.nodeId === nodeId);
+    });
+
+    const drawer = document.getElementById("drawer");
+    drawer.classList.add("open");
+    document.body.classList.add("drawer-is-open");
+
+    document.getElementById("drawer-badges").innerHTML = `
+      <span class="node-id mono">${escapeHtml(node.id)}</span>
+      <span class="pill">${escapeHtml(node.zone)} / ${escapeHtml(node.kind)}</span>
+      <span class="pill">${escapeHtml(node.epistemic)}</span>
+    `;
+    document.getElementById("drawer-title").textContent = node.title;
+
+    const modFields = ((state.apiData.diff || {}).modified || {})[node.id];
+    let html = "";
+    if (modFields && Object.keys(modFields).length) {
+      html += `<div class="drawer-sec"><div class="drawer-lbl">이번 턴 변경 내역 (Diff)</div>`;
+      for (const [f, pair] of Object.entries(modFields)) {
+        const b = typeof pair.before === "object" ? JSON.stringify(pair.before) : String(pair.before ?? "(없음)");
+        const a = typeof pair.after === "object" ? JSON.stringify(pair.after) : String(pair.after ?? "(없음)");
+        html += `<div class="diff-box"><div class="mono" style="font-weight:700;">${escapeHtml(f)}</div><div class="diff-before">− ${escapeHtml(b)}</div><div class="diff-after">+ ${escapeHtml(a)}</div></div>`;
+      }
+      html += `</div>`;
+    }
+    if (node.summary || node.gate || node.branch_on_fail) {
+      html += `<div class="drawer-sec"><div class="drawer-lbl">검증 기준 및 요약</div>`;
+      if (node.summary) html += `<p><strong>요약:</strong> ${escapeHtml(node.summary)}</p>`;
+      if (node.gate) html += `<p><strong>통과 게이트:</strong> <code>${escapeHtml(node.gate)}</code></p>`;
+      if (node.branch_on_fail) html += `<p><strong>실패 시 분기:</strong> ${escapeHtml(node.branch_on_fail)}</p>`;
+      html += `</div>`;
+    }
+    if (node.evidence) {
+      const ev = node.evidence;
+      html += `<div class="drawer-sec"><div class="drawer-lbl">완료 증거 (Frozen Evidence)</div><p>${escapeHtml(ev.summary || "")}</p>`;
+      if (ev.metrics && Object.keys(ev.metrics).length) {
+        html += `<div class="mono">` + Object.entries(ev.metrics).map(([k, v]) => `<code>${escapeHtml(k)}=${escapeHtml(v)}</code>`).join(" ") + `</div>`;
+      }
+      html += `</div>`;
+    }
+    html += `<div class="drawer-sec" style="border-bottom:none;"><div class="drawer-lbl">상세 노트</div><div class="md-content">${renderMarkdown(node.body)}</div></div>`;
+    document.getElementById("drawer-body").innerHTML = html;
+  }
+
+  // Draw Clean Flow Arrows:
+  // 1) Solid visible arrows for Main Causal Spine (Premises Group -> Stage 1 -> Stage 2 -> ... -> Goals Group)
+  // 2) Hidden-at-rest cross-links that light up smoothly ONLY on hover!
+  function drawFlowArrows() {
+    const svg = document.getElementById("edge-svg");
+    if (!svg || !state.apiData || !state.apiData.board) return;
+
+    svg.innerHTML = `
+      <defs>
+        <marker id="arrow-head" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--spine-arrow)" />
+        </marker>
+        <marker id="arrow-head-hot" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--hover-arrow)" />
+        </marker>
+      </defs>
+    `;
+
+    const worldRect = world.getBoundingClientRect();
+    const z = state.zoom || 1;
+    const nodes = (state.apiData.board.nodes || []).filter(n => n.zone !== "killed");
+
+    function anchorPt(el, side) {
+      const r = el.getBoundingClientRect();
+      const left = (r.left - worldRect.left) / z;
+      const right = (r.right - worldRect.left) / z;
+      const top = (r.top - worldRect.top) / z;
+      const bottom = (r.bottom - worldRect.top) / z;
+      if (side === "left") return { x: left, y: (top + bottom) / 2 };
+      if (side === "right") return { x: right, y: (top + bottom) / 2 };
+      if (side === "top") return { x: (left + right) / 2, y: top };
+      return { x: (left + right) / 2, y: bottom };
+    }
+
+    function addCurve(fromEl, toEl, fromId, toId, cls) {
+      const rFrom = fromEl.getBoundingClientRect();
+      const rTo = toEl.getBoundingClientRect();
+      let p1, p2, d;
+      if (rFrom.left <= rTo.left) {
+        p1 = anchorPt(fromEl, "right");
+        p2 = anchorPt(toEl, "left");
+        const dx = Math.max(36, Math.abs(p2.x - p1.x) * 0.45);
+        d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x - 4} ${p2.y}`;
+      } else {
+        p1 = anchorPt(fromEl, "left");
+        p2 = anchorPt(toEl, "right");
+        const dx = Math.max(36, Math.abs(p1.x - p2.x) * 0.45);
+        d = `M ${p1.x} ${p1.y} C ${p1.x - dx} ${p1.y}, ${p2.x + dx} ${p2.y}, ${p2.x + 4} ${p2.y}`;
+      }
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      path.setAttribute("class", `flow-edge ${cls}`);
+      path.setAttribute("marker-end", "url(#arrow-head)");
+      if (fromId) path.dataset.from = fromId;
+      if (toId) path.dataset.to = toId;
+      svg.appendChild(path);
+    }
+
+    // 1. Solid Spine Arrows: H2 depends_on H2
+    nodes.forEach(n => {
+      if (n.zone !== "milestone" || n.kind !== "h2") return;
+      const nEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(n.id)}"]`);
+      if (!nEl) return;
+      (n.links || []).forEach(l => {
+        if (l.kind !== "depends_on") return;
+        const preEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(l.to)}"]`);
+        if (preEl) addCurve(preEl, nEl, l.to, n.id, "spine-main");
+      });
+    });
+
+    // 2. Single clean bridge arrow from Premises Box -> First Stage H2, and Last Stage H2 -> Goals Box
+    const premBox = document.getElementById("premises-group-box");
+    const goalsBox = document.getElementById("goals-group-box");
+    const firstStageH2 = world.querySelector('[data-stage-first="true"]');
+    const lastStageH2 = world.querySelector('[data-stage-last="true"]');
+    if (premBox && firstStageH2) addCurve(premBox, firstStageH2, "", "", "group-bridge");
+    if (lastStageH2 && goalsBox) addCurve(lastStageH2, goalsBox, "", "", "group-bridge");
+
+    // 3. Cross-links (verifies / feeds): invisible at rest, illuminated on hover!
+    const premiseKinds = new Set(["invariant", "context"]);
+    nodes.forEach(n => {
+      if (n.zone === "grill") return;
+      const nEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(n.id)}"]`);
+      if (!nEl) return;
+      (n.links || []).forEach(l => {
+        if (l.kind !== "verifies" && l.kind !== "feeds") return;
+        const target = nodes.find(x => x.id === l.to);
+        if (!target || target.zone === "grill") return;
+        const tEl = world.querySelector(`.d-node[data-node-id="${CSS.escape(target.id)}"]`);
+        if (!tEl) return;
+        if (target.zone === "spec" && premiseKinds.has(target.kind)) {
+          addCurve(tEl, nEl, target.id, n.id, "cross-link");
+        } else {
+          addCurve(nEl, tEl, n.id, target.id, "cross-link");
+        }
+      });
+    });
+  }
+
+  function renderDiagram(data) {
+    const boardJsonHash = JSON.stringify(data.board) + "|" + JSON.stringify(data.diff);
+    const activeTag = document.activeElement ? document.activeElement.tagName : "";
+    if (boardJsonHash === state.lastBoardHash && activeTag === "TEXTAREA") return;
+    state.lastBoardHash = boardJsonHash;
+
+    clearHighlight();
+    state.apiData = data;
+    const board = data.board;
+    const diff = data.diff || { added: [], modified: {} };
+    const allNodes = board.nodes || [];
+    loadAnswers(data.board_dir, board.revision);
+
+    document.getElementById("board-title").textContent = board.title || "grill-board";
+    const phasePill = document.getElementById("phase-pill");
+    phasePill.className = `pill phase-${board.phase}`;
+    phasePill.textContent = {
+      grilling: "심문 중 (GRILLING)",
+      executing: "동결 · 실행 중",
+      revising_spec: "스펙 변경 심문 중",
+    }[board.phase] || board.phase;
+
+    document.getElementById("version-pill").textContent =
+      `${board.spec_version || "v0.1"} · r${board.revision}${data.is_historical ? " (과거)" : ""}`;
+
+    const activeNodes = allNodes.filter(n => n.zone !== "killed");
+    const grillCnt = activeNodes.filter(n => n.zone === "grill").length;
+    const assumeCnt = activeNodes.filter(n => n.epistemic === "assumption").length;
+    const readiness = data.freeze_readiness || { ready: false };
+
+    document.getElementById("stats-wrap").innerHTML = `
+      <span class="stat-chip ${grillCnt ? "hot-grill" : ""}">💬 질문 말풍선 ${grillCnt}</span>
+      <span class="stat-chip">노란 가정 ${assumeCnt}</span>
+      ${board.phase === "grilling" && readiness.ready ? `<span class="stat-chip ready">✓ 동결 가능</span>` : ""}
+    `;
+
+    const tamperBanner = document.getElementById("tamper-banner");
+    if (data.tamper_detected && (data.tamper_violations || []).length) {
+      tamperBanner.classList.add("visible");
+      document.getElementById("tamper-text").textContent =
+        data.tamper_violations.map(v => `[${v.id}] ${v.issue}`).join(" · ");
+    } else {
+      tamperBanner.classList.remove("visible");
+    }
+
+    const track = document.getElementById("timeline-track");
+    track.innerHTML = "";
+    const snaps = data.snapshots || [];
+    snaps.forEach((s, idx) => {
+      const isLast = idx === snaps.length - 1;
+      const isCur = state.selectedRev === null ? isLast : state.selectedRev === s.revision;
+      const b = document.createElement("button");
+      b.className = `rev-btn ${isCur ? "active" : ""}`;
+      b.textContent = `r${s.revision}${isLast ? " (LIVE)" : ""}`;
+      b.title = s.summary || s.action_type;
+      b.addEventListener("click", () => {
+        state.selectedRev = isLast ? null : s.revision;
+        fetchState(true);
+      });
+      track.appendChild(b);
+    });
+
+    const diffSelect = document.getElementById("diff-base-select");
+    const prevBase = state.diffBaseRev;
+    diffSelect.innerHTML = `<option value="auto">직전 턴 (${diff.baseline_revision ? "r" + diff.baseline_revision : "자동"})</option>`;
+    snaps.forEach(s => {
+      const opt = document.createElement("option");
+      opt.value = String(s.revision);
+      opt.textContent = `r${s.revision} 기준`;
+      diffSelect.appendChild(opt);
+    });
+    if ([...diffSelect.options].some(o => o.value === String(prevBase))) diffSelect.value = String(prevBase);
+
+    const diagramNodeIds = new Set(activeNodes.filter(n => n.zone !== "grill").map(n => n.id));
+    const pinsByAnchor = new Map();
+    const unanchoredPins = [];
+    activeNodes.filter(n => n.zone === "grill").forEach(pin => {
+      if (pin.anchor && diagramNodeIds.has(pin.anchor)) {
+        if (!pinsByAnchor.has(pin.anchor)) pinsByAnchor.set(pin.anchor, []);
+        pinsByAnchor.get(pin.anchor).push(pin);
+      } else {
+        unanchoredPins.push(pin);
+      }
+    });
+
+    const unanchoredRow = document.getElementById("unanchored-row");
+    unanchoredRow.innerHTML = "";
+    if (unanchoredPins.length) {
+      unanchoredRow.style.display = "flex";
+      unanchoredPins.forEach(pin => unanchoredRow.appendChild(createSpeechBubble(pin, allNodes, false)));
+    } else {
+      unanchoredRow.style.display = "none";
+    }
+
+    const flowBoard = document.getElementById("flow-board");
+    flowBoard.innerHTML = "";
+
+    const premises = activeNodes.filter(n => n.zone === "spec" && (n.kind === "invariant" || n.kind === "context"));
+    const goals = activeNodes.filter(n => n.zone === "spec" && (n.kind === "target" || n.kind === "deliverable"));
+    const h2List = activeNodes.filter(n => n.zone === "milestone" && n.kind === "h2");
+    const h3List = activeNodes.filter(n => n.zone === "milestone" && n.kind === "h3" && n.exec_status !== "archived");
+
+    const h3ByParent = new Map();
+    h3List.forEach(h3 => {
+      const p = h3.parent || "__orphan__";
+      if (!h3ByParent.has(p)) h3ByParent.set(p, []);
+      h3ByParent.get(p).push(h3);
+    });
+
+    const h2Map = new Map(h2List.map(n => [n.id, n]));
+    const depthMemo = new Map();
+    function getH2Depth(id, visiting = new Set()) {
+      if (depthMemo.has(id)) return depthMemo.get(id);
+      if (visiting.has(id)) return 0;
+      visiting.add(id);
+      const node = h2Map.get(id);
+      let d = 0;
+      if (node) {
+        (node.links || []).forEach(l => {
+          if (l.kind === "depends_on" && h2Map.has(l.to)) d = Math.max(d, getH2Depth(l.to, visiting) + 1);
+        });
+      }
+      depthMemo.set(id, d);
+      return d;
+    }
+    const anyDependsOn = h2List.some(n => (n.links || []).some(l => l.kind === "depends_on" && h2Map.has(l.to)));
+    const stagesMap = new Map();
+    h2List.forEach((h2, idx) => {
+      const stageIdx = anyDependsOn ? getH2Depth(h2.id) : idx;
+      if (!stagesMap.has(stageIdx)) stagesMap.set(stageIdx, []);
+      stagesMap.get(stageIdx).push(h2);
+    });
+
+    const hasPinsIn = (arr) => arr.some(n => (pinsByAnchor.get(n.id) || []).length > 0);
+
+    // 1. Left Endpoint Group: Premises & Constraints
+    if (premises.length) {
+      const col = document.createElement("div");
+      col.className = `flow-col ${hasPinsIn(premises) ? "grill-wide" : ""}`;
+      const grp = document.createElement("div");
+      grp.className = "endpoint-group";
+      grp.id = "premises-group-box";
+      grp.innerHTML = `<div class="col-lane-tag">📥 전제 · 경계 조건</div>`;
+      premises.forEach(n => {
+        const el = createDiagramNode(n, diff, allNodes);
+        grp.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+      });
+      col.appendChild(grp);
+      flowBoard.appendChild(col);
+    }
+
+    // 2. Center Milestone Flow Columns: H2 Spine + Solid Tree Connector to H3 Sub-steps
+    const sortedStages = [...stagesMap.keys()].sort((a, b) => a - b);
+    sortedStages.forEach((sIdx, stepNum) => {
+      const stageH2s = stagesMap.get(sIdx) || [];
+      const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(h2.id) || []);
+      const col = document.createElement("div");
+      col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "grill-wide" : ""}`;
+      col.innerHTML = `<div class="col-lane-tag">⚡ 실행 단계 ${stepNum + 1}</div>`;
+
+      stageH2s.forEach((h2, hIdx) => {
+        const unit = document.createElement("div");
+        unit.className = "h2-stage-unit";
+
+        const h2El = createDiagramNode(h2, diff, allNodes, `STEP ${stepNum + 1}`);
+        if (stepNum === 0 && hIdx === 0) h2El.dataset.stageFirst = "true";
+        if (stepNum === sortedStages.length - 1 && hIdx === 0) h2El.dataset.stageLast = "true";
+
+        unit.appendChild(wrapNodeAndSpeechBubbles(h2El, h2.id, pinsByAnchor, allNodes));
+
+        const kids = h3ByParent.get(h2.id) || [];
+        if (kids.length) {
+          const tree = document.createElement("div");
+          tree.className = "h3-tree-children";
+          kids.forEach(h3 => {
+            const itemWrap = document.createElement("div");
+            itemWrap.className = "h3-tree-item";
+            const h3El = createDiagramNode(h3, diff, allNodes);
+            itemWrap.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
+            tree.appendChild(itemWrap);
+          });
+          unit.appendChild(tree);
+        }
+        col.appendChild(unit);
+      });
+
+      flowBoard.appendChild(col);
+    });
+
+    // 3. Right Endpoint Group: Targets & Deliverables
+    if (goals.length) {
+      const col = document.createElement("div");
+      col.className = `flow-col ${hasPinsIn(goals) ? "grill-wide" : ""}`;
+      const grp = document.createElement("div");
+      grp.className = "endpoint-group";
+      grp.id = "goals-group-box";
+      grp.innerHTML = `<div class="col-lane-tag">🎯 목표 게이트 · 최종 산출물</div>`;
+      goals.forEach(n => {
+        const el = createDiagramNode(n, diff, allNodes);
+        grp.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
+      });
+      col.appendChild(grp);
+      flowBoard.appendChild(col);
+    }
+
+    // Bottom History Dock
+    const killedNodes = allNodes.filter(n => n.zone === "killed");
+    const specHist = board.spec_history || [];
+    document.getElementById("history-toggle-btn").textContent =
+      `🕓 기각·해소 이력 (${killedNodes.length}건)${specHist.length ? ` · 스펙 버전 ${specHist.length}` : ""} ▴`;
+    const histPanel = document.getElementById("history-panel");
+    let hHtml = "";
+    if (specHist.length) {
+      hHtml += `<div style="margin-bottom:8px;"><strong>스펙 버전 이력:</strong><br/>` +
+        specHist.map(h => `• <code>${escapeHtml(h.version)}</code>: ${escapeHtml(h.reason)}`).join("<br/>") + `</div>`;
+    }
+    if (killedNodes.length) {
+      hHtml += `<div><strong>기각·해소된 항목:</strong><br/>` +
+        killedNodes.slice().reverse().map(k =>
+          `<div style="margin-top:5px; padding-top:5px; border-top:1px dashed var(--border);">` +
+          `<strong class="mono">[${escapeHtml(k.id)}]</strong> <strong>${escapeHtml(k.title)}</strong><br/>` +
+          `<span style="color:var(--text-muted);">${escapeHtml(k.killed_reason || k.summary || "")}</span></div>`
+        ).join("") + `</div>`;
+    } else if (!specHist.length) {
+      hHtml = `<div style="color:var(--text-faint);">아직 기각되거나 해소된 항목이 없습니다.</div>`;
+    }
+    histPanel.innerHTML = hHtml;
+
+    if (state.selectedNodeId && allNodes.some(n => n.id === state.selectedNodeId && n.zone !== "grill")) {
+      openDrawer(state.selectedNodeId);
+    }
+
+    requestAnimationFrame(() => {
+      if (!state.hasInitialFitted) {
+        state.hasInitialFitted = true;
+        fitToScreen();
+      } else {
+        updateTransform();
+      }
+      drawFlowArrows();
+    });
+  }
+
+  function setSyncPill(mode, text) {
+    const el = document.getElementById("sync-pill");
+    el.className = `sync-pill ${mode === "live" ? "" : mode}`;
+    document.getElementById("sync-text").textContent = text;
+  }
+
+  async function fetchState(forceRender = false) {
+    if (forceRender) state.lastBoardHash = "";
+    const params = new URLSearchParams();
+    if (state.selectedRev !== null) params.set("rev", String(state.selectedRev));
+    if (state.diffBaseRev !== "auto") params.set("base", String(state.diffBaseRev));
+    try {
+      const res = await fetch("/api/state" + (params.toString() ? "?" + params.toString() : ""), { cache: "no-store" });
+      const data = await res.json();
+      if (!data.ok) {
+        if (data.updating) setSyncPill("updating", "AI 갱신 중…");
+        return;
+      }
+      setSyncPill(data.updating ? "updating" : "live", data.updating ? "AI 갱신 중…" : "LIVE");
+      renderDiagram(data);
+    } catch {
+      setSyncPill("offline", "재연결 중…");
+    }
+  }
+
+  const es = new EventSource("/events");
+  es.addEventListener("connected", () => { setSyncPill("live", "LIVE"); fetchState(true); });
+  es.addEventListener("updating", () => setSyncPill("updating", "AI 갱신 중…"));
+  es.addEventListener("update", () => {
+    if (state.selectedRev === null) fetchState(true);
+    else setSyncPill("live", "새 리비전 도착 (LIVE 클릭)");
+  });
+  es.onerror = () => setSyncPill("offline", "재연결 중…");
+
+  window.addEventListener("resize", () => requestAnimationFrame(drawFlowArrows));
+  updateTransform();
+  fetchState(true);
+})();
+</script>
+</body>
+</html>

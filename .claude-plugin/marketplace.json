@@ -1,0 +1,14 @@
+{
+  "name": "grill-board",
+  "owner": {
+    "name": "Gudals0320"
+  },
+  "description": "2D 무한 캔버스 흐름도 심문 보드 및 살아 있는 마일스톤 에이전트 스킬",
+  "plugins": [
+    {
+      "name": "grill-board",
+      "source": "./",
+      "description": "초기 스펙 2D 심문(스레드식 빨간 말풍선 + 직접 답변 조합)부터 Spec 동결·해시 봉인, 롤링 마일스톤, 완료 증거 압축, 반증 시 Spec 버전업 제안·승인까지 전 주기 운영"
+    }
+  ]
+}

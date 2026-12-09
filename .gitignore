@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.grill-board/
+.atrium/
+.DS_Store
+Thumbs.db
