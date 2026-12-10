@@ -248,6 +248,10 @@
   .live-badge.updating .status-dot { background: var(--assume-accent); animation: pulse 0.9s infinite; }
   .live-badge.offline { color: var(--grill-accent); }
   .live-badge.offline .status-dot { background: var(--grill-accent); }
+  .live-badge.error { color: var(--grill-accent); }
+  .live-badge.error .status-dot { background: transparent; border: 1.5px solid var(--grill-accent); }
+  .live-badge.pending { color: var(--tbt-accent); }
+  .live-badge.pending .status-dot { background: var(--tbt-accent); }
   @keyframes pulse {
     0%, 100% { transform: scale(1); opacity: 1; }
     50% { transform: scale(1.4); opacity: 0.35; }
@@ -329,6 +333,22 @@
     flex-shrink: 0;
   }
   .tamper-banner.visible { display: flex; }
+
+  /* Render / board-format error banner (distinct from offline) */
+  .render-error-banner {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: var(--grill-pill-bg);
+    color: var(--grill-pill-ink);
+    border-bottom: 1px solid var(--grill-line);
+    padding: 7px 18px;
+    font-size: 12px;
+    line-height: 1.45;
+    z-index: 39;
+    flex-shrink: 0;
+  }
+  .render-error-banner.visible { display: flex; }
 
   /* ===================================================================
      INFINITE 2D CANVAS & PRECISION ARROWS
@@ -697,6 +717,54 @@
     font-weight: 600;
     color: var(--ink-muted);
   }
+  .grill-anchor-note {
+    margin-top: 7px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    background: var(--surface-recessed);
+    border: 1px dashed var(--line-strong);
+    border-radius: 7px;
+    padding: 4px 8px;
+  }
+  .grill-anchor-note code { font-size: 11px; }
+
+  /* Authoritative "what signoff will apply" block inside proposal bubbles */
+  .proposal-apply {
+    margin: 0 16px 12px 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--proposal-line);
+    border-radius: 10px;
+    background: var(--proposal-tint);
+    font-size: 12.2px;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .proposal-apply-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--proposal-pill-ink);
+    margin-bottom: 6px;
+  }
+  .proposal-apply-meta { margin: 0 0 6px 0; color: var(--ink-secondary); }
+  .proposal-apply-meta strong { color: var(--ink); font-weight: 650; }
+  .proposal-change { margin-top: 8px; }
+  .proposal-change-head { font-size: 11.5px; font-weight: 700; margin-bottom: 4px; }
+  .proposal-change .diff-box { margin-bottom: 5px; white-space: pre-wrap; }
+  .proposal-change-note { font-size: 11px; color: var(--assume-pill-ink); margin-top: 2px; }
+  .proposal-raw {
+    margin: 4px 0 0 0;
+    padding: 7px 9px;
+    max-height: 220px;
+    overflow: auto;
+    background: var(--surface-subtle);
+    border-radius: 7px;
+    font-size: 11px;
+    white-space: pre-wrap;
+  }
+  .card.render-fallback { border-style: dashed; border-color: var(--grill-line); }
   .answered-badge {
     display: none;
     font-size: 10.5px;
@@ -934,6 +1002,15 @@
     margin: 8px 0 10px 0;
   }
   .stitcher-actions { display: flex; gap: 8px; }
+  .stitch-dirty-note {
+    display: none;
+    font-size: 11px;
+    color: var(--assume-pill-ink);
+    margin: -4px 0 8px 0;
+  }
+  .stitcher-popover.preview-dirty .stitch-dirty-note { display: block; }
+  #recompose-btn { display: none; }
+  .stitcher-popover.preview-dirty #recompose-btn { display: inline-flex; }
   .btn-primary {
     flex: 1;
     height: 34px;
@@ -1244,6 +1321,11 @@
   <span id="tamper-text"></span>
 </div>
 
+<div class="render-error-banner" id="render-error-banner" role="status">
+  <strong>표시 오류:</strong>
+  <span id="render-error-text"></span>
+</div>
+
 <div class="workspace">
   <main class="viewport" id="viewport">
     <div class="world" id="world">
@@ -1297,8 +1379,10 @@
       말풍선에 적은 답변과 질문 맥락을 한 번에 복사해 에이전트에 전달합니다.
     </div>
     <textarea class="stitch-preview" id="stitch-preview" placeholder="질문 말풍선에 답변을 입력하면 여기에 자동으로 조합됩니다."></textarea>
+    <div class="stitch-dirty-note" id="stitch-dirty-note">직접 고친 내용을 유지하는 중입니다. 말풍선 답변을 다시 반영하려면 '다시 조합'을 누르세요.</div>
     <div class="stitcher-actions">
       <button class="btn-primary" id="copy-stitched-btn">프롬프트 복사</button>
+      <button class="icon-btn bordered" id="recompose-btn" type="button">다시 조합</button>
       <button class="icon-btn bordered" id="clear-answers-btn">초기화</button>
     </div>
   </div>
@@ -1333,14 +1417,31 @@
     wasDragged: false,
     theme: localStorage.getItem("gb2_theme") || "light",
     answers: {},
+    answersDir: null,
     openAssumeInputs: {},
-    storageKey: "gb2_answers_default",
+    storageKey: "gb2_drafts_default",
     historyOpen: false,
     viewMode: "canvas",
+    // Live updates are held back while the user is typing in a draft field or composing with an IME.
+    composing: false,
+    pendingData: null,
+    pendingForce: false,
+    fetchSeq: 0,
+    previewDirty: false,
   };
 
+  // LAN mode: serve.py prints a URL with ?token=...; forward it to API calls in case cookies are blocked.
+  const AUTH_TOKEN = new URLSearchParams(window.location.search).get("token") || "";
+  function apiUrl(path, params) {
+    const p = new URLSearchParams(params || "");
+    if (AUTH_TOKEN) p.set("token", AUTH_TOKEN);
+    const q = p.toString();
+    return path + (q ? "?" + q : "");
+  }
+
+  const MOBILE_MQ = window.matchMedia("(max-width: 768px)");
   function isMobileViewport() {
-    return window.matchMedia("(max-width: 768px)").matches;
+    return MOBILE_MQ.matches;
   }
 
   function setViewMode(mode) {
@@ -1359,6 +1460,13 @@
   document.querySelectorAll(".view-mode-btn").forEach(btn => {
     btn.addEventListener("click", () => setViewMode(btn.dataset.viewMode));
   });
+  // The canvas/list toggle only exists at <= 768px, so leave list mode when the viewport widens
+  // (otherwise the toggle and zoom controls stay hidden and list mode is stuck).
+  function leaveListModeIfWide() {
+    if (!isMobileViewport() && state.viewMode === "list") setViewMode("canvas");
+  }
+  if (MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener("change", leaveListModeIfWide);
+  else if (MOBILE_MQ.addListener) MOBILE_MQ.addListener(leaveListModeIfWide);
 
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
@@ -1624,7 +1732,7 @@
   });
   document.getElementById("diff-base-select").addEventListener("change", (e) => {
     state.diffBaseRev = e.target.value;
-    fetchState(true);
+    fetchState({ force: true });
   });
 
   document.getElementById("history-toggle-btn").addEventListener("click", () => {
@@ -1637,12 +1745,7 @@
   document.getElementById("stitcher-close-btn").addEventListener("click", () => {
     document.getElementById("stitcher-popover").classList.remove("open");
   });
-  document.getElementById("drawer-close-btn").addEventListener("click", () => {
-    state.selectedNodeId = null;
-    document.getElementById("drawer").classList.remove("open");
-    document.body.classList.remove("drawer-is-open");
-    document.querySelectorAll(".card.selected").forEach(el => el.classList.remove("selected"));
-  });
+  document.getElementById("drawer-close-btn").addEventListener("click", () => closeDrawer());
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -1653,11 +1756,49 @@
   }
 
   function escapeHtml(s) {
-    return String(s ?? "")
+    return asText(s)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  // Defensive accessors: board.json may be hand-edited, so never assume a field's type.
+  const asArray = (v) => (Array.isArray(v) ? v : []);
+  const asObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+  function safeJson(v, indent) {
+    try { return JSON.stringify(v, null, indent); } catch { return String(v); }
+  }
+  function asText(v) {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "string") return v;
+    if (typeof v === "object") return safeJson(v);
+    return String(v);
+  }
+  const linksOf = (n) => asArray(n && n.links).filter(l => asObject(l));
+  const optionsOf = (n) => asArray(n && n.options).filter(o => asObject(o));
+  function metricEntries(metrics) {
+    if (Array.isArray(metrics)) return metrics.map(m => asText(m)).filter(Boolean);
+    const obj = asObject(metrics);
+    if (obj) return Object.entries(obj).map(([k, v]) => `${k}=${asText(v)}`);
+    const t = asText(metrics);
+    return t ? [t] : [];
+  }
+  function artifactList(artifacts) {
+    if (Array.isArray(artifacts)) return artifacts.map(a => asText(a)).filter(Boolean);
+    const t = asText(artifacts);
+    return t ? [t] : [];
+  }
+  function fallbackCard(node, err) {
+    const el = document.createElement("div");
+    el.className = "card render-fallback";
+    const nid = node && node.id != null ? asText(node.id) : "?";
+    el.dataset.nodeId = nid;
+    el.innerHTML =
+      `<div class="card-meta"><span class="id-label mono">${escapeHtml(nid)}</span><span class="state-pill diff-mod">표시 오류</span></div>` +
+      `<p class="card-summary">이 노드를 그리지 못했습니다: ${escapeHtml(err && err.message ? err.message : err)}</p>` +
+      `<pre class="proposal-raw">${escapeHtml(safeJson(node, 2))}</pre>`;
+    return el;
   }
 
   function renderMarkdown(md) {
@@ -1704,40 +1845,113 @@
   }
 
   // Answers & Prompt Stitcher
-  function loadAnswers(boardDir, rev) {
-    state.storageKey = `gb2_ans_${boardDir || "default"}_r${rev || 1}`;
+  // Drafts are keyed by board_dir + node id only. (They used to be keyed by revision too, so every
+  // board patch silently hid all drafts.) A draft is dropped only once its question is resolved.
+  const DRAFT_PREFIX = "gb2_drafts_";
+  const LEGACY_DRAFT_PREFIX = "gb2_ans_";
+
+  function draftKey(boardDir) {
+    return DRAFT_PREFIX + (boardDir || "default");
+  }
+
+  // Returns null when localStorage itself is unavailable (so callers can keep in-memory drafts).
+  function readDraftMap(key) {
+    let raw;
+    try { raw = localStorage.getItem(key); } catch { return null; }
+    const out = {};
     try {
-      const raw = localStorage.getItem(state.storageKey);
-      state.answers = raw ? JSON.parse(raw) : {};
-    } catch {
-      state.answers = {};
+      const obj = raw ? JSON.parse(raw) : null;
+      if (asObject(obj)) {
+        for (const [k, val] of Object.entries(obj)) {
+          if (typeof val === "string" && val.trim()) out[k] = val;
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  function writeDraftMap(key, map) {
+    try {
+      if (Object.keys(map).length) localStorage.setItem(key, JSON.stringify(map));
+      else localStorage.removeItem(key);
+    } catch {}
+  }
+
+  // Merge legacy per-revision keys (gb2_ans_<dir>_r<rev>) into the revision-less key; latest wins.
+  function migrateRevisionDrafts(boardDir) {
+    const legacyPrefix = LEGACY_DRAFT_PREFIX + (boardDir || "default") + "_r";
+    const legacy = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(legacyPrefix)) continue;
+        const rev = k.slice(legacyPrefix.length);
+        if (/^\d+$/.test(rev)) legacy.push([Number(rev), k]);
+      }
+    } catch { return; }
+    if (!legacy.length) return;
+    legacy.sort((a, b) => a[0] - b[0]);
+    const key = draftKey(boardDir);
+    const merged = {};
+    legacy.forEach(([, k]) => Object.assign(merged, readDraftMap(k) || {}));
+    Object.assign(merged, readDraftMap(key) || {});
+    writeDraftMap(key, merged);
+    legacy.forEach(([, k]) => { try { localStorage.removeItem(k); } catch {} });
+  }
+
+  function loadAnswers(boardDir) {
+    const dir = boardDir || "default";
+    if (state.answersDir !== dir) {
+      migrateRevisionDrafts(dir);
+      state.answersDir = dir;
     }
-    refreshStitcher();
+    state.storageKey = draftKey(dir);
+    const stored = readDraftMap(state.storageKey);
+    if (stored) state.answers = stored;
+  }
+
+  // Only a live board can tell that a question was answered: a draft survives until its pin is
+  // killed/resolved (or removed), or its assumption is no longer an assumption.
+  function pruneResolvedDrafts(nodeById, proposal) {
+    const map = readDraftMap(state.storageKey) || { ...state.answers };
+    const proposalId = proposal && proposal.id != null ? String(proposal.id) : null;
+    let changed = false;
+    for (const id of Object.keys(map)) {
+      const n = nodeById.get(id);
+      const open = n
+        ? n.zone !== "killed" && (n.zone === "grill" || n.epistemic === "assumption")
+        : id === proposalId;
+      if (!open) { delete map[id]; changed = true; }
+    }
+    if (changed) writeDraftMap(state.storageKey, map);
+    state.answers = map;
   }
 
   function saveAnswer(nodeId, text) {
-    if (text && text.trim()) state.answers[nodeId] = text;
-    else delete state.answers[nodeId];
-    try { localStorage.setItem(state.storageKey, JSON.stringify(state.answers)); } catch {}
+    const map = readDraftMap(state.storageKey) || { ...state.answers };
+    if (text && text.trim()) map[nodeId] = text;
+    else delete map[nodeId];
+    writeDraftMap(state.storageKey, map);
+    state.answers = map;
     refreshStitcher();
   }
 
   function buildStitchedPrompt() {
     if (!state.apiData || !state.apiData.board) return "";
-    const nodes = state.apiData.board.nodes || [];
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const nodes = asArray(state.apiData.board.nodes).filter(n => asObject(n) && n.id != null);
+    const nodeMap = new Map(nodes.map(n => [String(n.id), n]));
     const blocks = [];
     for (const [nid, ans] of Object.entries(state.answers)) {
-      if (!ans || !ans.trim()) continue;
+      if (typeof ans !== "string" || !ans.trim()) continue;
       const node = nodeMap.get(nid);
       if (!node) {
         blocks.push(`[${nid}]\n내 답변: ${ans.trim()}`);
         continue;
       }
-      const targetInfo = node.anchor ? ` (연결 노드: ${node.anchor})` : "";
-      const contextLine = node.ask || node.summary || node.title;
+      const targetInfo = node.anchor ? ` (연결 노드: ${asText(node.anchor)})` : "";
+      const contextLine = asText(node.ask) || asText(node.summary) || asText(node.title);
       blocks.push(
-        `### [${node.id}] ${node.title}${targetInfo}\n` +
+        `### [${asText(node.id)}] ${asText(node.title)}${targetInfo}\n` +
         `> 맥락/질문: ${contextLine}\n` +
         `내 답변: ${ans.trim()}`
       );
@@ -1745,35 +1959,72 @@
     return blocks.join("\n\n");
   }
 
-  function refreshStitcher() {
-    const count = Object.values(state.answers).filter(v => v && v.trim()).length;
-    document.getElementById("stitcher-count").textContent = String(count);
-    const preview = document.getElementById("stitch-preview");
-    if (document.activeElement !== preview) preview.value = buildStitchedPrompt();
+  const previewEl = document.getElementById("stitch-preview");
+  const stitcherPopover = document.getElementById("stitcher-popover");
+
+  function setPreviewDirty(dirty) {
+    state.previewDirty = Boolean(dirty);
+    stitcherPopover.classList.toggle("preview-dirty", state.previewDirty);
   }
 
+  function refreshStitcher() {
+    const count = Object.values(state.answers).filter(val => typeof val === "string" && val.trim()).length;
+    document.getElementById("stitcher-count").textContent = String(count);
+    // Never overwrite a preview the user edited by hand ('다시 조합' resets it).
+    if (!state.previewDirty && document.activeElement !== previewEl) previewEl.value = buildStitchedPrompt();
+  }
+
+  previewEl.addEventListener("input", () => setPreviewDirty(true));
+  previewEl.addEventListener("blur", () => { if (!state.previewDirty) refreshStitcher(); });
+  document.getElementById("recompose-btn").addEventListener("click", () => {
+    setPreviewDirty(false);
+    previewEl.value = buildStitchedPrompt();
+    showToast("말풍선 답변으로 프롬프트를 다시 조합했습니다.");
+  });
+
+  // Returns true only if the text really reached the clipboard.
   async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
     }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    return Boolean(ok);
   }
 
   document.getElementById("copy-stitched-btn").addEventListener("click", async () => {
-    const text = document.getElementById("stitch-preview").value.trim() || buildStitchedPrompt().trim();
+    let text = previewEl.value.trim();
+    if (!text) {
+      text = buildStitchedPrompt().trim();
+      if (text && !state.previewDirty) previewEl.value = text;
+    }
     if (!text) { showToast("먼저 질문 말풍선에 답변을 작성해 주세요."); return; }
-    await copyText(text);
-    showToast("답변 프롬프트를 복사했습니다.");
+    const ok = await copyText(text);
+    if (ok) {
+      showToast("답변 프롬프트를 복사했습니다.");
+    } else {
+      // Be honest and leave the text selected so it can be copied by hand.
+      stitcherPopover.classList.add("open");
+      previewEl.focus();
+      previewEl.select();
+      showToast("자동 복사에 실패했습니다. 선택된 텍스트를 직접 복사해 주세요 (Ctrl+C / ⌘C).");
+    }
   });
 
   document.getElementById("clear-answers-btn").addEventListener("click", () => {
     state.answers = {};
-    try { localStorage.removeItem(state.storageKey); } catch {}
+    writeDraftMap(state.storageKey, {});
     document.querySelectorAll(".reply-textarea").forEach(ta => {
       ta.value = "";
       ta.style.height = "auto";
@@ -1782,20 +2033,22 @@
       b.classList.remove("has-answer", "is-skipped");
     });
     document.querySelectorAll(".ghost-btn.active").forEach(b => b.classList.remove("active"));
+    setPreviewDirty(false);
+    previewEl.value = "";
     refreshStitcher();
     showToast("답변을 초기화했습니다.");
   });
 
   // Hover Impact Highlighting
   function getNeighborhood(node, allNodes) {
-    const ids = new Set([node.id]);
-    if (node.anchor) ids.add(node.anchor);
-    if (node.parent) ids.add(node.parent);
-    (node.links || []).forEach(l => ids.add(l.to));
-    (node.options || []).forEach(o => (o.impacts || []).forEach(x => ids.add(x)));
+    const ids = new Set([String(node.id)]);
+    if (node.anchor) ids.add(asText(node.anchor));
+    if (node.parent) ids.add(asText(node.parent));
+    linksOf(node).forEach(l => ids.add(asText(l.to)));
+    optionsOf(node).forEach(o => asArray(o.impacts).forEach(x => ids.add(asText(x))));
     allNodes.forEach(other => {
-      if (other.anchor === node.id || other.parent === node.id) ids.add(other.id);
-      (other.links || []).forEach(l => { if (l.to === node.id) ids.add(other.id); });
+      if (other.anchor === node.id || other.parent === node.id) ids.add(String(other.id));
+      linksOf(other).forEach(l => { if (l.to === node.id) ids.add(String(other.id)); });
     });
     return ids;
   }
@@ -1823,27 +2076,185 @@
   }
 
   function getBubbleBreaths(pin) {
-    if (Array.isArray(pin.thread) && pin.thread.length) return pin.thread;
-    const rawSource = (pin.body || pin.summary || "").replace(/^#{1,3}\s+.*$/gm, "").trim();
-    if (!rawSource) return pin.summary ? [pin.summary] : [];
+    const thread = asArray(pin.thread).map(t => asText(t)).filter(t => t.trim());
+    if (thread.length) return thread;
+    const summary = asText(pin.summary);
+    const rawSource = (asText(pin.body) || summary).replace(/^#{1,3}\s+.*$/gm, "").trim();
+    if (!rawSource) return summary ? [summary] : [];
     const chunks = rawSource.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-    return chunks.length ? chunks : (pin.summary ? [pin.summary] : []);
+    return chunks.length ? chunks : (summary ? [summary] : []);
   }
 
-  function createSpeechBubble(pin, allNodes, hasTail) {
+  /* ----- active_proposal: what signoff-spec will actually apply (rendered defensively) ----- */
+  const PROPOSAL_OP_LABELS = { update: "수정", add: "추가", kill: "폐기" };
+
+  function fmtValue(v) {
+    if (v === undefined || v === null || v === "") return "(없음)";
+    return asText(v);
+  }
+
+  function renderEvidenceInline(ev) {
+    if (ev === undefined || ev === null || ev === "") return "명시되지 않음";
+    if (typeof ev === "string") return escapeHtml(ev);
+    if (Array.isArray(ev)) return ev.map(x => escapeHtml(asText(x))).join(", ") || "명시되지 않음";
+    const obj = asObject(ev);
+    if (obj && ("summary" in obj || "metrics" in obj || "artifacts" in obj || "ref" in obj)) {
+      const parts = [];
+      if (obj.summary != null && obj.summary !== "") parts.push(escapeHtml(asText(obj.summary)));
+      if (obj.ref != null && obj.ref !== "") parts.push(escapeHtml(asText(obj.ref)));
+      const metrics = metricEntries(obj.metrics);
+      if (metrics.length) parts.push(metrics.map(m => `<code>${escapeHtml(m)}</code>`).join(" "));
+      const arts = artifactList(obj.artifacts);
+      if (arts.length) parts.push("산출물: " + arts.map(a => `<code>${escapeHtml(a)}</code>`).join(", "));
+      if (parts.length) return parts.join(" · ");
+    }
+    return `<code>${escapeHtml(safeJson(ev))}</code>`;
+  }
+
+  function isEmptyValue(x) {
+    return x === undefined || x === null || x === "" ||
+      (Array.isArray(x) && !x.length) || (asObject(x) && !Object.keys(x).length);
+  }
+  function sameValue(a, b) {
+    if (isEmptyValue(a) && isEmptyValue(b)) return true;
+    return safeJson(a) === safeJson(b);
+  }
+
+  // Rows of { field, before, after, stale?, current? }. Preferred shape (board.py propose-spec):
+  // change.before / change.after are { field: value } maps of exactly what signoff writes.
+  function proposalFieldRows(ch, cur) {
+    const afterMap = asObject(ch.after);
+    if (afterMap) {
+      const beforeMap = asObject(ch.before);
+      return Object.keys(afterMap).map(field => {
+        const hasBefore = Boolean(beforeMap && field in beforeMap);
+        const before = hasBefore ? beforeMap[field] : undefined;
+        const current = cur ? cur[field] : undefined;
+        // signoff refuses (PROPOSAL_STALE) when the node no longer matches the proposal's "before".
+        const stale = ch.op === "add" ? Boolean(cur) : (!cur || (hasBefore && !sameValue(current, before)));
+        return { field, before, after: afterMap[field], stale, current, staleKind: "verified" };
+      });
+    }
+    const pairMap = asObject(ch.fields) || asObject(ch.diff);
+    if (pairMap && Object.values(pairMap).every(p => asObject(p) && ("after" in p || "before" in p))) {
+      return Object.entries(pairMap).map(([field, p]) => ({ field, before: p.before, after: p.after }));
+    }
+    if (typeof ch.field === "string" && "after" in ch) {
+      return [{ field: ch.field, before: ch.before, after: ch.after }];
+    }
+    // Legacy shape: only a patch. signoff merged it into the node as it is now, so the live value is "before".
+    const patch = asObject(ch.patch) || asObject(ch.set);
+    if (patch) {
+      const snap = asObject(ch.before);
+      return Object.keys(patch).filter(k => k !== "id").map(field => {
+        const proposedBefore = snap && field in snap ? snap[field] : undefined;
+        const before = cur ? cur[field] : proposedBefore;
+        const stale = Boolean(cur && snap && field in snap && !sameValue(snap[field], cur[field]));
+        return { field, before, after: patch[field], stale, proposedBefore, staleKind: "legacy" };
+      });
+    }
+    return null;
+  }
+
+  function renderProposalChange(ch, nodeById) {
+    if (!asObject(ch)) {
+      return `<div class="proposal-change"><pre class="proposal-raw">${escapeHtml(safeJson(ch, 2))}</pre></div>`;
+    }
+    const op = asText(ch.op || ch.action);
+    const tid = asText(ch.target_id ?? ch.id ?? ch.target ?? ch.node_id);
+    const cur = tid ? nodeById.get(tid) : undefined;
+    const opLabel = PROPOSAL_OP_LABELS[op] || op || "변경";
+    const titleHint = cur && cur.title ? " · " + escapeHtml(asText(cur.title)) : "";
+    let html = `<div class="proposal-change"><div class="proposal-change-head"><span class="mono">${escapeHtml(tid || "?")}</span> · ${escapeHtml(opLabel)}${titleHint}</div>`;
+    const row = (field, before, after, extra = "") =>
+      `<div class="diff-box"><div class="mono" style="font-weight:700;">${escapeHtml(tid || "?")}.${escapeHtml(field)}</div>` +
+      `<div class="diff-before">− ${escapeHtml(fmtValue(before))}</div>` +
+      `<div class="diff-after">+ ${escapeHtml(fmtValue(after))}</div>${extra}</div>`;
+    const rows = proposalFieldRows(ch, cur);
+    const lines = asArray(ch.lines).map(l => asText(l)).filter(Boolean);
+    if (lines.length) {
+      // board.py's ready-made "id.field: before → after" lines are exactly what signoff applies.
+      html += lines.map(l => `<div class="diff-box mono">${escapeHtml(l)}</div>`).join("");
+      (rows || []).filter(r => r.stale && r.staleKind === "verified").slice(0, op === "add" ? 1 : undefined).forEach(r => {
+        html += op === "add"
+          ? `<div class="proposal-change-note">같은 ID의 노드가 이미 있어 이대로는 승인되지 않습니다.</div>`
+          : `<div class="proposal-change-note">${escapeHtml(tid)}.${escapeHtml(r.field)}: 제안 이후 값이 바뀌어 이대로는 승인되지 않습니다 (현재 값: ${escapeHtml(fmtValue(r.current))}).</div>`;
+      });
+    } else if (rows && rows.length) {
+      rows.forEach(r => {
+        let note = "";
+        if (r.stale && r.staleKind === "verified") {
+          note = op === "add"
+            ? `<div class="proposal-change-note">같은 ID의 노드가 이미 있어 이대로는 승인되지 않습니다.</div>`
+            : `<div class="proposal-change-note">제안 이후 값이 바뀌어 이대로는 승인되지 않습니다 (현재 값: ${escapeHtml(fmtValue(r.current))}).</div>`;
+        } else if (r.stale) {
+          note = `<div class="proposal-change-note">제안 이후 값이 바뀌었습니다 (제안 시점 값: ${escapeHtml(fmtValue(r.proposedBefore))})</div>`;
+        }
+        html += row(r.field, r.before, r.after, note);
+      });
+    } else if (op === "kill") {
+      html += row("zone", cur ? cur.zone : undefined, "killed");
+    } else {
+      html += `<pre class="proposal-raw">${escapeHtml(safeJson(ch, 2))}</pre>`;
+    }
+    if (ch.reason != null && ch.reason !== "") {
+      html += `<div class="proposal-change-note" style="color:var(--ink-secondary);">사유: ${escapeHtml(asText(ch.reason))}</div>`;
+    }
+    return html + "</div>";
+  }
+
+  function renderProposalApply(proposal, nodeById) {
+    const head = `<div class="proposal-apply-label">승인(signoff-spec) 시 실제 적용될 변경</div>`;
+    const raw = `<pre class="proposal-raw">${escapeHtml(safeJson(proposal, 2))}</pre>`;
+    const p = asObject(proposal);
+    if (!p) return `<div class="proposal-apply">${head}${raw}</div>`;
+    try {
+      let html = head;
+      html += `<p class="proposal-apply-meta"><strong>버전</strong> ${escapeHtml(asText(p.from_version) || "?")} → ${escapeHtml(asText(p.to_version) || "?")}</p>`;
+      if (p.reason != null && p.reason !== "") {
+        html += `<p class="proposal-apply-meta"><strong>사유</strong> ${escapeHtml(asText(p.reason))}</p>`;
+      }
+      const ev = p.evidence !== undefined ? p.evidence : p.evidence_ref;
+      html += `<p class="proposal-apply-meta"><strong>근거</strong> ${renderEvidenceInline(ev)}</p>`;
+      const impacted = asArray(p.impacted_nodes).map(x => asText(x)).filter(Boolean);
+      if (impacted.length) {
+        html += `<p class="proposal-apply-meta"><strong>영향 노드</strong> <span class="mono">${escapeHtml(impacted.join(", "))}</span></p>`;
+      }
+      if (Array.isArray(p.changes)) {
+        if (!p.changes.length) html += `<p class="proposal-apply-meta">변경 항목이 비어 있습니다.</p>`;
+        p.changes.forEach(ch => { html += renderProposalChange(ch, nodeById); });
+      } else {
+        html += `<pre class="proposal-raw">${escapeHtml(safeJson(p.changes, 2))}</pre>`;
+      }
+      return `<div class="proposal-apply">${html}</div>`;
+    } catch {
+      return `<div class="proposal-apply">${head}${raw}</div>`;
+    }
+  }
+
+  const PROPOSAL_STATUS_NOTES = {
+    "no-active": "활성 제안서(active_proposal)가 없어 이 카드는 승인(signoff)으로 적용되지 않습니다.",
+    mismatch: "이 카드는 현재 활성 제안서와 다른 제안입니다. 승인 시에는 활성 제안서의 변경만 적용됩니다.",
+    synthetic: "제안서 카드가 보드에 없어 active_proposal 내용을 대신 표시합니다.",
+  };
+
+  // extra: { anchorNote?: html string (already escaped), proposal?: any, proposalStatus?: string, nodeById?: Map }
+  function createSpeechBubble(pin, allNodes, hasTail, extra = {}) {
     const bubble = document.createElement("div");
-    const savedAns = state.answers[pin.id] || "";
+    const pinId = asText(pin.id);
+    const savedAns = typeof state.answers[pinId] === "string" ? state.answers[pinId] : "";
     const isSkipped = savedAns.trim() === SKIP_TEXT;
     const isProposal = pin.kind === "proposal";
     bubble.className = `grill-card ${isProposal ? "kind-proposal" : ""} ${hasTail ? "has-tail" : ""} ${savedAns.trim() ? "has-answer" : ""} ${isSkipped ? "is-skipped" : ""}`;
-    bubble.dataset.nodeId = pin.id;
+    bubble.dataset.nodeId = pinId;
 
     const breaths = getBubbleBreaths(pin);
-    let recText = pin.recommendation || "";
+    let recText = asText(pin.recommendation);
     let recLabel = "추천 방향";
-    if (!recText && (pin.options || []).length) {
+    const opts = optionsOf(pin);
+    if (!recText && opts.length) {
       recLabel = "검토할 방향";
-      recText = pin.options.map(o => `- ${o.label}${o.effect ? " — " + o.effect : ""}`).join("\n");
+      recText = opts.map(o => `- ${asText(o.label)}${o.effect ? " — " + asText(o.effect) : ""}`).join("\n");
     }
 
     const threadHtml = breaths.map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`).join("");
@@ -1852,16 +2263,30 @@
       : "";
     const kickerText = isProposal ? "스펙 변경 제안" : "결정 필요";
     const anchorHtml = pin.anchor ? `<span class="grill-anchor-ref mono">→ ${escapeHtml(pin.anchor)}</span>` : "";
+    const anchorNoteHtml = extra.anchorNote ? `<div class="grill-anchor-note">${extra.anchorNote}</div>` : "";
+    let proposalHtml = "";
+    if (isProposal) {
+      const statusNote = PROPOSAL_STATUS_NOTES[extra.proposalStatus];
+      if (statusNote) proposalHtml += `<div class="grill-anchor-note" style="margin:0 16px 10px 16px;">${escapeHtml(statusNote)}</div>`;
+      if (extra.proposalStatus === "linked" || extra.proposalStatus === "synthetic") {
+        proposalHtml += renderProposalApply(extra.proposal, extra.nodeById || new Map());
+      }
+    }
+    const bodyHtml = (threadHtml || recHtml)
+      ? `<div class="grill-body">${threadHtml ? `<div class="grill-thread">${threadHtml}</div>` : ""}${recHtml}</div>`
+      : "";
 
     bubble.innerHTML = `
       <div class="grill-head">
         <div class="grill-head-row">
-          <span class="grill-kicker"><span class="status-dot"></span><span class="mono">${escapeHtml(pin.id)}</span> · ${kickerText} ${anchorHtml}</span>
+          <span class="grill-kicker"><span class="status-dot"></span><span class="mono">${escapeHtml(pinId)}</span> · ${kickerText} ${anchorHtml}</span>
           <span class="answered-badge">${isSkipped ? "추천 위임" : "작성됨"}</span>
         </div>
         <h4 class="grill-title">${escapeHtml(pin.title)}</h4>
+        ${anchorNoteHtml}
       </div>
-      ${(threadHtml || recHtml) ? `<div class="grill-body">${threadHtml ? `<div class="grill-thread">${threadHtml}</div>` : ""}${recHtml}</div>` : ""}
+      ${bodyHtml}
+      ${proposalHtml}
       ${pin.ask ? `<div class="grill-ask">${escapeHtml(pin.ask)}</div>` : ""}
       <div class="grill-reply">
         <div class="reply-field-wrap">
@@ -1890,13 +2315,13 @@
         ta.value = "";
         skipBtn.classList.remove("active");
         bubble.classList.remove("has-answer", "is-skipped");
-        saveAnswer(pin.id, "");
+        saveAnswer(pinId, "");
       } else {
         ta.value = SKIP_TEXT;
         skipBtn.classList.add("active");
         bubble.classList.add("has-answer", "is-skipped");
         pillEl.textContent = "추천 위임";
-        saveAnswer(pin.id, SKIP_TEXT);
+        saveAnswer(pinId, SKIP_TEXT);
       }
       autoSize();
       requestAnimationFrame(drawFlowArrows);
@@ -1910,7 +2335,7 @@
       bubble.classList.toggle("is-skipped", nowSkip);
       bubble.classList.toggle("has-answer", Boolean(val.trim()));
       pillEl.textContent = nowSkip ? "추천 위임" : "작성됨";
-      saveAnswer(pin.id, val);
+      saveAnswer(pinId, val);
     });
 
     bubble.addEventListener("mouseenter", () => highlightSet(getNeighborhood(pin, allNodes)));
@@ -1920,18 +2345,21 @@
 
   function createDiagramNode(node, diff, allNodes, stageNum = 0) {
     const el = document.createElement("div");
-    const epi = node.epistemic || "locked";
-    const isAdded = (diff.added || []).includes(node.id);
-    const modFields = (diff.modified || {})[node.id];
+    const epi = asText(node.epistemic) || "locked";
+    const nodeId = asText(node.id);
+    const isAdded = asArray(diff.added).includes(node.id);
+    const modAll = asObject(diff.modified);
+    const modFields = asObject(modAll && modAll[nodeId]);
     const isMod = Boolean(modFields && Object.keys(modFields).length);
+    const isArchivedH2 = node.kind === "h2" && node.exec_status === "archived";
 
-    el.className = `card epi-${epi} kind-${node.kind}`;
+    el.className = `card epi-${epi} kind-${asText(node.kind)}`;
     if (node.kind === "h2" && node.exec_status === "active") el.classList.add("is-active");
-    if (node.kind === "h2" && node.exec_status === "archived") el.classList.add("archived-h2");
-    if (state.selectedNodeId === node.id) el.classList.add("selected");
+    if (isArchivedH2) el.classList.add("archived-h2");
+    if (state.selectedNodeId === nodeId) el.classList.add("selected");
     if (isAdded) el.classList.add("diff-added");
     else if (isMod) el.classList.add("diff-modified");
-    el.dataset.nodeId = node.id;
+    el.dataset.nodeId = nodeId;
 
     let badgesHtml = "";
     if (node.zone === "milestone" && node.exec_status === "active") {
@@ -1947,17 +2375,19 @@
     if (isAdded) badgesHtml += `<span class="state-pill diff-new">+NEW</span>`;
     else if (isMod) badgesHtml += `<span class="state-pill diff-mod">수정됨</span>`;
 
-    const summaryLine = (node.kind === "h2" && node.exec_status === "archived" && node.evidence)
-      ? node.evidence.summary
-      : node.summary;
+    const ev = asObject(node.evidence);
+    const summaryLine = (isArchivedH2 && node.evidence)
+      ? (ev ? asText(ev.summary) : asText(node.evidence))
+      : asText(node.summary);
 
-    const metricsHtml = (node.kind === "h2" && node.exec_status === "archived" && node.evidence && node.evidence.metrics && Object.keys(node.evidence.metrics).length)
-      ? `<div class="evidence-metrics">${Object.entries(node.evidence.metrics).map(([k, v]) => `<span class="metric-chip mono">${escapeHtml(k)}=${escapeHtml(v)}</span>`).join("")}</div>`
+    const metrics = isArchivedH2 && ev ? metricEntries(ev.metrics) : [];
+    const metricsHtml = metrics.length
+      ? `<div class="evidence-metrics">${metrics.map(m => `<span class="metric-chip mono">${escapeHtml(m)}</span>`).join("")}</div>`
       : "";
 
-    const crossTargets = (node.links || [])
+    const crossTargets = linksOf(node)
       .filter(l => l.kind === "verifies" || l.kind === "feeds")
-      .map(l => l.to);
+      .map(l => asText(l.to));
     const refHtml = crossTargets.length
       ? `<div class="card-refs">${crossTargets.map(t => `<span class="ref-link">↗ ${escapeHtml(t)}</span>`).join("")}</div>`
       : "";
@@ -1972,7 +2402,7 @@
           ${icon}
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:2px;">
-              <span class="id-label mono">${escapeHtml(node.id)}</span>
+              <span class="id-label mono">${escapeHtml(nodeId)}</span>
               <div class="card-meta-right">${badgesHtml}</div>
             </div>
             <h3 class="card-title">${escapeHtml(node.title)}</h3>
@@ -1985,7 +2415,7 @@
       const num = String(stageNum || 1).padStart(2, "0");
       el.innerHTML = `
         <div class="card-meta">
-          <div class="card-meta-left"><span class="stage-eyebrow">STAGE ${num} · <span class="mono">${escapeHtml(node.id)}</span></span></div>
+          <div class="card-meta-left"><span class="stage-eyebrow">STAGE ${num} · <span class="mono">${escapeHtml(nodeId)}</span></span></div>
           <div class="card-meta-right">${badgesHtml}</div>
         </div>
         <h3 class="card-title">${escapeHtml(node.title)}</h3>
@@ -1997,7 +2427,7 @@
     } else {
       el.innerHTML = `
         <div class="card-meta">
-          <div class="card-meta-left"><span class="id-label mono">${escapeHtml(node.id)}</span></div>
+          <div class="card-meta-left"><span class="id-label mono">${escapeHtml(nodeId)}</span></div>
           <div class="card-meta-right">${badgesHtml}</div>
         </div>
         <h3 class="card-title">${escapeHtml(node.title)}</h3>
@@ -2007,8 +2437,8 @@
     }
 
     if (epi === "assumption") {
-      const savedAns = state.answers[node.id] || "";
-      const isOpen = Boolean(state.openAssumeInputs[node.id] || savedAns.trim());
+      const savedAns = typeof state.answers[nodeId] === "string" ? state.answers[nodeId] : "";
+      const isOpen = Boolean(state.openAssumeInputs[nodeId] || savedAns.trim());
       const toggleBtn = document.createElement("button");
       toggleBtn.type = "button";
       toggleBtn.className = "assume-note-btn";
@@ -2025,14 +2455,14 @@
       ta.addEventListener("input", e => {
         ta.style.height = "auto";
         ta.style.height = Math.max(48, ta.scrollHeight) + "px";
-        saveAnswer(node.id, e.target.value);
+        saveAnswer(nodeId, e.target.value);
         toggleBtn.textContent = e.target.value.trim() ? "코멘트 작성됨" : "가정에 코멘트 남기기";
       });
       toggleBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        state.openAssumeInputs[node.id] = !state.openAssumeInputs[node.id];
-        box.style.display = state.openAssumeInputs[node.id] ? "block" : "none";
-        if (state.openAssumeInputs[node.id]) ta.focus();
+        state.openAssumeInputs[nodeId] = !state.openAssumeInputs[nodeId];
+        box.style.display = state.openAssumeInputs[nodeId] ? "block" : "none";
+        if (state.openAssumeInputs[nodeId]) ta.focus();
         requestAnimationFrame(drawFlowArrows);
       });
       box.appendChild(ta);
@@ -2044,48 +2474,72 @@
     el.addEventListener("mouseleave", clearHighlight);
     el.addEventListener("click", (e) => {
       if (state.wasDragged || e.target.closest("textarea, button")) return;
-      openDrawer(node.id);
+      openDrawer(nodeId);
     });
     return el;
   }
 
-  function wrapNodeAndSpeechBubbles(nodeEl, nodeId, pinsByAnchor, allNodes) {
-    const pins = pinsByAnchor.get(nodeId) || [];
-    if (!pins.length) return nodeEl;
+  // Draws a diagram card (or a fallback card if its data is malformed) plus every pin anchored to it,
+  // and records it as drawn so pins anchored to undrawn nodes can be surfaced elsewhere.
+  function drawNodeWithPins(node, ctx, stageNum = 0) {
+    let nodeEl;
+    try {
+      nodeEl = createDiagramNode(node, ctx.diff, ctx.allNodes, stageNum);
+    } catch (err) {
+      console.error("node render failed", node, err);
+      nodeEl = fallbackCard(node, err);
+    }
+    const nodeId = asText(node.id);
+    ctx.drawnIds.add(nodeId);
+    const pins = ctx.pinsByAnchor.get(nodeId) || [];
+    if (!pins.length) return { root: nodeEl, card: nodeEl };
     const cluster = document.createElement("div");
     cluster.className = "node-cluster";
     cluster.appendChild(nodeEl);
-    pins.forEach(pin => cluster.appendChild(createSpeechBubble(pin, allNodes, true)));
-    return cluster;
+    pins.forEach(pin => {
+      ctx.placedPins.add(pin);
+      cluster.appendChild(buildBubble(pin, ctx, true, ""));
+    });
+    return { root: cluster, card: nodeEl };
   }
 
-  function openDrawer(nodeId) {
-    if (!state.apiData || !state.apiData.board) return;
-    const node = (state.apiData.board.nodes || []).find(n => n.id === nodeId);
-    if (!node) return;
-    state.selectedNodeId = nodeId;
-    document.querySelectorAll(".card").forEach(el => {
-      el.classList.toggle("selected", el.dataset.nodeId === nodeId);
-    });
+  function buildBubble(pin, ctx, hasTail, anchorNote) {
+    try {
+      return createSpeechBubble(pin, ctx.allNodes, hasTail, {
+        anchorNote,
+        nodeById: ctx.nodeById,
+        ...ctx.proposalInfo(pin),
+      });
+    } catch (err) {
+      console.error("bubble render failed", pin, err);
+      return fallbackCard(pin, err);
+    }
+  }
 
-    const drawer = document.getElementById("drawer");
-    drawer.classList.add("open");
-    document.body.classList.add("drawer-is-open");
+  function closeDrawer() {
+    state.selectedNodeId = null;
+    document.getElementById("drawer").classList.remove("open");
+    document.body.classList.remove("drawer-is-open");
+    document.querySelectorAll(".card.selected").forEach(el => el.classList.remove("selected"));
+  }
 
-    document.getElementById("drawer-badges").innerHTML = `
-      <span class="meta-tag mono">${escapeHtml(node.id)}</span>
+  function buildDrawerContent(node, data) {
+    const nodeId = asText(node.id);
+    const badges = `
+      <span class="meta-tag mono">${escapeHtml(nodeId)}</span>
       <span class="meta-tag">${escapeHtml(node.zone)} / ${escapeHtml(node.kind)}</span>
       <span class="meta-tag">${escapeHtml(node.epistemic || "locked")}</span>
     `;
-    document.getElementById("drawer-title").textContent = node.title;
-
-    const modFields = ((state.apiData.diff || {}).modified || {})[node.id];
+    const diffObj = asObject(data.diff) || {};
+    const modAll = asObject(diffObj.modified) || {};
+    const modFields = asObject(modAll[nodeId]);
     let html = "";
     if (modFields && Object.keys(modFields).length) {
       html += `<div class="drawer-sec"><div class="drawer-lbl">이번 턴 변경 내역 (Diff)</div>`;
-      for (const [f, pair] of Object.entries(modFields)) {
-        const b = typeof pair.before === "object" ? JSON.stringify(pair.before) : String(pair.before ?? "(없음)");
-        const a = typeof pair.after === "object" ? JSON.stringify(pair.after) : String(pair.after ?? "(없음)");
+      for (const [f, rawPair] of Object.entries(modFields)) {
+        const pair = asObject(rawPair) || {};
+        const b = pair.before === undefined || pair.before === null ? "(없음)" : asText(pair.before);
+        const a = pair.after === undefined || pair.after === null ? "(없음)" : asText(pair.after);
         html += `<div class="diff-box"><div class="mono" style="font-weight:700;">${escapeHtml(f)}</div><div class="diff-before">− ${escapeHtml(b)}</div><div class="diff-after">+ ${escapeHtml(a)}</div></div>`;
       }
       html += `</div>`;
@@ -2098,18 +2552,51 @@
       html += `</div>`;
     }
     if (node.evidence) {
-      const ev = node.evidence;
-      html += `<div class="drawer-sec"><div class="drawer-lbl">완료 증거 (Frozen Evidence)</div><p style="margin:0 0 8px 0;">${escapeHtml(ev.summary || "")}</p>`;
-      if (ev.metrics && Object.keys(ev.metrics).length) {
-        html += `<div class="evidence-metrics">` + Object.entries(ev.metrics).map(([k, v]) => `<span class="metric-chip mono">${escapeHtml(k)}=${escapeHtml(v)}</span>`).join("") + `</div>`;
+      const ev = asObject(node.evidence);
+      const evSummary = ev ? asText(ev.summary) : asText(node.evidence);
+      html += `<div class="drawer-sec"><div class="drawer-lbl">완료 증거 (Frozen Evidence)</div><p style="margin:0 0 8px 0;">${escapeHtml(evSummary)}</p>`;
+      const metrics = ev ? metricEntries(ev.metrics) : [];
+      if (metrics.length) {
+        html += `<div class="evidence-metrics">` + metrics.map(m => `<span class="metric-chip mono">${escapeHtml(m)}</span>`).join("") + `</div>`;
       }
-      if (ev.artifacts && ev.artifacts.length) {
-        html += `<div style="margin-top:8px; font-size:12px; color:var(--ink-secondary);">산출물: ` + ev.artifacts.map(a => `<code>${escapeHtml(a)}</code>`).join(", ") + `</div>`;
+      const arts = ev ? artifactList(ev.artifacts) : [];
+      if (arts.length) {
+        html += `<div style="margin-top:8px; font-size:12px; color:var(--ink-secondary);">산출물: ` + arts.map(a => `<code>${escapeHtml(a)}</code>`).join(", ") + `</div>`;
       }
       html += `</div>`;
     }
-    html += `<div class="drawer-sec" style="border-bottom:none;"><div class="drawer-lbl">상세 노트</div><div class="md-content">${renderMarkdown(node.body)}</div></div>`;
-    document.getElementById("drawer-body").innerHTML = html;
+    html += `<div class="drawer-sec" style="border-bottom:none;"><div class="drawer-lbl">상세 노트</div><div class="md-content">${renderMarkdown(asText(node.body))}</div></div>`;
+    return { badges, title: asText(node.title) || nodeId, body: html };
+  }
+
+  // Builds everything first and only then touches the DOM, so a malformed node can never leave
+  // a new title over the previous node's body.
+  function openDrawer(nodeId) {
+    if (!state.apiData || !state.apiData.board) return;
+    const node = asArray(state.apiData.board.nodes).find(n => asObject(n) && asText(n.id) === asText(nodeId));
+    if (!node) { closeDrawer(); return; }
+    let content;
+    try {
+      content = buildDrawerContent(node, state.apiData);
+    } catch (err) {
+      console.error("drawer render failed", node, err);
+      content = {
+        badges: `<span class="meta-tag mono">${escapeHtml(node.id)}</span>`,
+        title: asText(node.title) || asText(node.id),
+        body: `<div class="drawer-sec" style="border-bottom:none;"><div class="drawer-lbl">표시 오류</div>` +
+          `<p style="margin:0 0 8px 0;">이 노드의 상세 정보를 그리지 못했습니다: ${escapeHtml(err && err.message ? err.message : err)}</p>` +
+          `<pre class="proposal-raw">${escapeHtml(safeJson(node, 2))}</pre></div>`,
+      };
+    }
+    state.selectedNodeId = asText(nodeId);
+    document.querySelectorAll(".card").forEach(el => {
+      el.classList.toggle("selected", el.dataset.nodeId === state.selectedNodeId);
+    });
+    document.getElementById("drawer-badges").innerHTML = content.badges;
+    document.getElementById("drawer-title").textContent = content.title;
+    document.getElementById("drawer-body").innerHTML = content.body;
+    document.getElementById("drawer").classList.add("open");
+    document.body.classList.add("drawer-is-open");
   }
 
   /* ===================================================================
@@ -2135,7 +2622,7 @@
 
     const wr = world.getBoundingClientRect();
     const z = state.zoom || 1;
-    const nodes = (state.apiData.board.nodes || []).filter(n => n.zone !== "killed");
+    const nodes = asArray(state.apiData.board.nodes).filter(n => asObject(n) && n.id != null && n.zone !== "killed");
 
     const box = (el) => {
       const r = el.getBoundingClientRect();
@@ -2192,11 +2679,11 @@
     // 1. Main horizontal H2 spine arrows
     nodes.forEach(n => {
       if (n.zone !== "milestone" || n.kind !== "h2") return;
-      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(n.id)}"]`);
+      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(asText(n.id))}"]`);
       if (!nEl) return;
-      (n.links || []).forEach(l => {
+      linksOf(n).forEach(l => {
         if (l.kind !== "depends_on") return;
-        const preEl = world.querySelector(`.card[data-node-id="${CSS.escape(l.to)}"]`);
+        const preEl = world.querySelector(`.card[data-node-id="${CSS.escape(asText(l.to))}"]`);
         if (!preEl) return;
         const bf = box(preEl), bt = box(nEl);
         const ltr = bf.l <= bt.l;
@@ -2227,13 +2714,13 @@
     // 3. Cross-links (visible on hover; long non-adjacent links arch cleanly over top)
     nodes.forEach(n => {
       if (n.zone === "grill") return;
-      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(n.id)}"]`);
+      const nEl = world.querySelector(`.card[data-node-id="${CSS.escape(asText(n.id))}"]`);
       if (!nEl) return;
-      (n.links || []).forEach(l => {
+      linksOf(n).forEach(l => {
         if (l.kind !== "verifies" && l.kind !== "feeds") return;
         const target = nodes.find(x => x.id === l.to);
         if (!target || target.zone === "grill") return;
-        const tEl = world.querySelector(`.card[data-node-id="${CSS.escape(target.id)}"]`);
+        const tEl = world.querySelector(`.card[data-node-id="${CSS.escape(asText(target.id))}"]`);
         if (!tEl) return;
         const b1 = box(nEl), b2 = box(tEl);
         const leftBox = b1.l <= b2.l ? b1 : b2;
@@ -2249,152 +2736,121 @@
     });
   }
 
-  function renderDiagram(data) {
-    const boardJsonHash = JSON.stringify(data.board) + "|" + JSON.stringify(data.diff);
-    const activeTag = document.activeElement ? document.activeElement.tagName : "";
-    if (boardJsonHash === state.lastBoardHash && activeTag === "TEXTAREA") return;
-    state.lastBoardHash = boardJsonHash;
+  function isDraftField(el) {
+    return Boolean(el && el.classList && el.classList.contains("reply-textarea"));
+  }
 
-    clearHighlight();
-    state.apiData = data;
-    const board = data.board;
-    const diff = data.diff || { added: [], modified: {} };
-    const allNodes = board.nodes || [];
-    loadAnswers(data.board_dir, board.revision);
+  function captureDraftFocus() {
+    const a = document.activeElement;
+    if (!isDraftField(a)) return null;
+    const host = a.closest("[data-node-id]");
+    if (!host) return null;
+    return {
+      id: host.dataset.nodeId,
+      inBubble: Boolean(a.closest(".grill-card")),
+      start: a.selectionStart,
+      end: a.selectionEnd,
+      dir: a.selectionDirection,
+      scrollTop: a.scrollTop,
+    };
+  }
 
-    document.getElementById("board-title").textContent = board.title || "grill-board";
-    const phasePill = document.getElementById("phase-pill");
-    phasePill.className = `meta-tag phase-${board.phase}`;
-    const phaseLabel = {
-      grilling: "심문 중",
-      executing: "동결 · 실행 중",
-      revising_spec: "스펙 개정 중",
-    }[board.phase] || board.phase;
-    phasePill.innerHTML = `<span class="status-dot"></span>${escapeHtml(phaseLabel)}`;
+  function restoreDraftFocus(snap) {
+    if (!snap) return;
+    const sel = `${snap.inBubble ? ".grill-card" : ".card"}[data-node-id="${CSS.escape(snap.id)}"] .reply-textarea`;
+    const ta = document.querySelector(sel);
+    if (!ta || document.activeElement === ta) return;
+    try {
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(snap.start, snap.end, snap.dir || "none");
+      ta.scrollTop = snap.scrollTop;
+    } catch {}
+  }
 
-    document.getElementById("version-pill").textContent =
-      `${board.spec_version || "v0.1"}${data.is_historical ? " (과거)" : ""}`;
+  function hiddenAnchorNote(anchorId, nodeById, layout) {
+    const t = nodeById.get(anchorId);
+    let reason;
+    if (!t) reason = "보드에 없는 노드";
+    else if (t.zone === "killed") reason = "기각·해소된 노드";
+    else if (t.zone === "grill") reason = "다른 질문 말풍선";
+    else if (t.zone === "milestone" && layout.specOnly) reason = "H2가 없어 마일스톤이 그려지지 않음";
+    else if (t.zone === "milestone" && t.kind === "h3" && t.exec_status === "archived") reason = "아카이브된 H3";
+    else if (t.zone === "milestone" && t.kind === "h3") reason = "상위 H2가 없는 H3";
+    else reason = `화면에 그려지지 않는 노드 (${asText(t.zone)}/${asText(t.kind)})`;
+    return `연결 대상 <code>${escapeHtml(anchorId)}</code> 미표시 · ${escapeHtml(reason)}`;
+  }
 
+  // Builds the whole board off-DOM first, then commits it in one go. Returns false when skipped.
+  function renderDiagram(data, force = false) {
+    const board = asObject(data.board);
+    if (!board) throw new Error("board 데이터가 객체가 아닙니다.");
+    const renderHash = safeJson([
+      data.board, data.diff, data.tamper_violations, data.freeze_readiness,
+      data.snapshots, data.is_historical, state.selectedRev,
+    ]);
+    if (!force && renderHash === state.lastBoardHash) return false;
+
+    const focusSnap = captureDraftFocus();
+    const listScroll = state.viewMode === "list" ? viewport.scrollTop : null;
+
+    const diffRaw = asObject(data.diff) || {};
+    const diff = { ...diffRaw, added: asArray(diffRaw.added), modified: asObject(diffRaw.modified) || {} };
+    const allNodes = asArray(board.nodes).filter(n => asObject(n) && n.id != null && n.id !== "");
+    const nodeById = new Map(allNodes.map(n => [asText(n.id), n]));
     const activeNodes = allNodes.filter(n => n.zone !== "killed");
-    const grillCnt = activeNodes.filter(n => n.zone === "grill").length;
-    const assumeCnt = activeNodes.filter(n => n.epistemic === "assumption").length;
-    const tbtCnt = activeNodes.filter(n => n.epistemic === "to_be_tested").length;
-    const readiness = data.freeze_readiness || { ready: false };
+    const activePins = activeNodes.filter(n => n.zone === "grill");
+    const proposal = board.active_proposal || null;
+    const proposalObj = asObject(proposal);
 
-    const statsHtml = `
-      <span class="stat-item"><span class="status-dot dot-grill"></span>질문 <strong>${grillCnt}</strong></span>
-      <span class="stat-item"><span class="status-dot dot-assume"></span>가정 <strong>${assumeCnt}</strong></span>
-      <span class="stat-item"><span class="status-dot dot-tbt"></span>실험 <strong>${tbtCnt}</strong></span>
-      ${board.phase === "grilling" && readiness.ready ? `<span class="meta-tag ready">동결 가능</span>` : ""}
-    `;
-    document.getElementById("stats-row").innerHTML = statsHtml;
-    const mobileStats = document.getElementById("mobile-stats-row");
-    if (mobileStats) mobileStats.innerHTML = statsHtml;
+    loadAnswers(data.board_dir);
+    if (!data.is_historical) pruneResolvedDrafts(nodeById, proposalObj);
 
-    const tamperBanner = document.getElementById("tamper-banner");
-    if (data.tamper_detected && (data.tamper_violations || []).length) {
-      tamperBanner.classList.add("visible");
-      document.getElementById("tamper-text").textContent =
-        data.tamper_violations.map(v => `[${v.id}] ${v.issue}`).join(" · ");
-    } else {
-      tamperBanner.classList.remove("visible");
-    }
-
-    // Snapshots popover + Diff select
-    const snaps = data.snapshots || [];
-    document.getElementById("rev-trigger").textContent = `r${board.revision || 1}`;
-    const revList = document.getElementById("rev-list");
-    revList.innerHTML = "";
-    snaps.slice().reverse().forEach((s, idxRev) => {
-      const isLast = idxRev === 0;
-      const isCur = state.selectedRev === null ? isLast : state.selectedRev === s.revision;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `rev-item ${isCur ? "active" : ""}`;
-      b.innerHTML = `<span class="mono">r${s.revision}${isLast ? " · LIVE" : ""}</span><span class="rev-item-summary">${escapeHtml(s.summary || s.action_type || "")}</span>`;
-      b.addEventListener("click", () => {
-        state.selectedRev = isLast ? null : s.revision;
-        document.getElementById("rev-popover").classList.remove("open");
-        fetchState(true);
-      });
-      revList.appendChild(b);
-    });
-
-    const diffSelect = document.getElementById("diff-base-select");
-    const prevBase = state.diffBaseRev;
-    diffSelect.innerHTML = `<option value="auto">직전 턴 (${diff.baseline_revision ? "r" + diff.baseline_revision : "자동"})</option>`;
-    snaps.forEach(s => {
-      const opt = document.createElement("option");
-      opt.value = String(s.revision);
-      opt.textContent = `r${s.revision} 기준`;
-      diffSelect.appendChild(opt);
-    });
-    if ([...diffSelect.options].some(o => o.value === String(prevBase))) diffSelect.value = String(prevBase);
-
-    const diagramNodeIds = new Set(activeNodes.filter(n => n.zone !== "grill").map(n => n.id));
-    const pinsByAnchor = new Map();
-    const unanchoredPins = [];
-    activeNodes.filter(n => n.zone === "grill").forEach(pin => {
-      if (pin.anchor && diagramNodeIds.has(pin.anchor)) {
-        if (!pinsByAnchor.has(pin.anchor)) pinsByAnchor.set(pin.anchor, []);
-        pinsByAnchor.get(pin.anchor).push(pin);
-      } else {
-        unanchoredPins.push(pin);
+    // Link proposal cards to board.active_proposal (the thing signoff-spec actually applies).
+    const proposalPins = activePins.filter(p => p.kind === "proposal");
+    const proposalId = proposalObj && proposalObj.id != null ? asText(proposalObj.id) : null;
+    const idMatch = proposalId !== null && proposalPins.some(p => asText(p.id) === proposalId);
+    const proposalInfo = (pin) => {
+      if (pin.kind !== "proposal") return {};
+      if (pin.__synthetic) return { proposal, proposalStatus: "synthetic" };
+      if (!proposal) return { proposalStatus: "no-active" };
+      if (proposalId === null || asText(pin.id) === proposalId || (!idMatch && proposalPins.length === 1)) {
+        return { proposal, proposalStatus: "linked" };
       }
+      return { proposalStatus: "mismatch" };
+    };
+    const proposalShown = proposalPins.some(p => proposalInfo(p).proposalStatus === "linked");
+
+    const pinsByAnchor = new Map();
+    activePins.forEach(pin => {
+      if (!pin.anchor) return;
+      const key = asText(pin.anchor);
+      if (!pinsByAnchor.has(key)) pinsByAnchor.set(key, []);
+      pinsByAnchor.get(key).push(pin);
     });
-
-    const unanchoredRow = document.getElementById("unanchored-row");
-    unanchoredRow.innerHTML = "";
-    if (unanchoredPins.length) {
-      unanchoredRow.style.display = "flex";
-      unanchoredPins.forEach(pin => unanchoredRow.appendChild(createSpeechBubble(pin, allNodes, false)));
-    } else {
-      unanchoredRow.style.display = "none";
-    }
-
-    const flowBoard = document.getElementById("flow-board");
-    flowBoard.innerHTML = "";
+    const ctx = { diff, allNodes, nodeById, pinsByAnchor, drawnIds: new Set(), placedPins: new Set(), proposalInfo };
+    const hasPinsIn = (arr) => arr.some(n => (pinsByAnchor.get(asText(n.id)) || []).length > 0);
 
     const premises = activeNodes.filter(n => n.zone === "spec" && (n.kind === "invariant" || n.kind === "context"));
     const goals = activeNodes.filter(n => n.zone === "spec" && (n.kind === "target" || n.kind === "deliverable"));
     const h2List = activeNodes.filter(n => n.zone === "milestone" && n.kind === "h2");
     const h3List = activeNodes.filter(n => n.zone === "milestone" && n.kind === "h3" && n.exec_status !== "archived");
+    const layout = { specOnly: h2List.length === 0 };
 
-    const h3ByParent = new Map();
-    h3List.forEach(h3 => {
-      const p = h3.parent || "__orphan__";
-      if (!h3ByParent.has(p)) h3ByParent.set(p, []);
-      h3ByParent.get(p).push(h3);
-    });
+    const flowFrag = document.createDocumentFragment();
+    const makeLaneCol = (label, items, zoneId) => {
+      const col = document.createElement("div");
+      col.className = `flow-col ${hasPinsIn(items) ? "has-grill" : ""}`;
+      const zone = document.createElement("div");
+      zone.className = "lane-zone";
+      if (zoneId) zone.id = zoneId;
+      zone.innerHTML = `<div class="lane-eyebrow"><span>${escapeHtml(label)}</span><span class="mono">${items.length}</span></div>`;
+      items.forEach(n => zone.appendChild(drawNodeWithPins(n, ctx).root));
+      col.appendChild(zone);
+      flowFrag.appendChild(col);
+    };
 
-    const h2Map = new Map(h2List.map(n => [n.id, n]));
-    const depthMemo = new Map();
-    function getH2Depth(id, visiting = new Set()) {
-      if (depthMemo.has(id)) return depthMemo.get(id);
-      if (visiting.has(id)) return 0;
-      visiting.add(id);
-      const node = h2Map.get(id);
-      let d = 0;
-      if (node) {
-        (node.links || []).forEach(l => {
-          if (l.kind === "depends_on" && h2Map.has(l.to)) d = Math.max(d, getH2Depth(l.to, visiting) + 1);
-        });
-      }
-      depthMemo.set(id, d);
-      return d;
-    }
-    const anyDependsOn = h2List.some(n => (n.links || []).some(l => l.kind === "depends_on" && h2Map.has(l.to)));
-    const stagesMap = new Map();
-    h2List.forEach((h2, idx) => {
-      const stageIdx = anyDependsOn ? getH2Depth(h2.id) : idx;
-      if (!stagesMap.has(stageIdx)) stagesMap.set(stageIdx, []);
-      stagesMap.get(stageIdx).push(h2);
-    });
-
-    const hasPinsIn = (arr) => arr.some(n => (pinsByAnchor.get(n.id) || []).length > 0);
-
-    // Pure Spec Document Mode (no H2 milestones): lay out spec groups horizontally as balanced columns
-    if (h2List.length === 0) {
+    if (layout.specOnly) {
+      // Pure Spec Document Mode (no H2 milestones): lay out spec groups horizontally as balanced columns
       const specNodes = activeNodes.filter(n => n.zone === "spec");
       const kindOrder = { invariant: 0, context: 1, target: 2, deliverable: 3 };
       const kindLabels = {
@@ -2403,109 +2859,156 @@
         target: "정량 목표 · SLA",
         deliverable: "인터페이스 · 산출물",
       };
-      const hasCustomGroups = specNodes.some(n => Boolean(n.group && n.group.trim()));
+      const groupOf = (n) => asText(n.group).trim();
+      const hasCustomGroups = specNodes.some(n => Boolean(groupOf(n)));
       const colBuckets = new Map();
       const sortedSpecs = [...specNodes].sort((a, b) => {
         const ka = kindOrder[a.kind] ?? 9;
         const kb = kindOrder[b.kind] ?? 9;
         if (ka !== kb) return ka - kb;
-        return (a.order || 0) - (b.order || 0);
+        return (Number(a.order) || 0) - (Number(b.order) || 0);
       });
       sortedSpecs.forEach(n => {
         const key = hasCustomGroups
-          ? (n.group && n.group.trim() ? n.group.trim() : (kindLabels[n.kind] || "기타 스펙"))
+          ? (groupOf(n) || kindLabels[n.kind] || "기타 스펙")
           : (kindLabels[n.kind] || "기타 스펙");
         if (!colBuckets.has(key)) colBuckets.set(key, []);
         colBuckets.get(key).push(n);
       });
-
-      [...colBuckets.entries()].forEach(([label, items]) => {
-        const col = document.createElement("div");
-        col.className = `flow-col ${hasPinsIn(items) ? "has-grill" : ""}`;
-        const zone = document.createElement("div");
-        zone.className = "lane-zone";
-        zone.innerHTML = `<div class="lane-eyebrow"><span>${escapeHtml(label)}</span><span class="mono">${items.length}</span></div>`;
-        items.forEach(n => {
-          const el = createDiagramNode(n, diff, allNodes);
-          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
-        });
-        col.appendChild(zone);
-        flowBoard.appendChild(col);
-      });
+      [...colBuckets.entries()].forEach(([label, items]) => makeLaneCol(label, items, ""));
     } else {
       // Standard Flow Mode: Premises -> Stage H2/H3 Spine -> Goals & Deliverables
+      const h3ByParent = new Map();
+      h3List.forEach(h3 => {
+        const p = h3.parent ? asText(h3.parent) : "__orphan__";
+        if (!h3ByParent.has(p)) h3ByParent.set(p, []);
+        h3ByParent.get(p).push(h3);
+      });
+
+      const h2Map = new Map(h2List.map(n => [asText(n.id), n]));
+      const depthMemo = new Map();
+      const getH2Depth = (id, visiting = new Set()) => {
+        if (depthMemo.has(id)) return depthMemo.get(id);
+        if (visiting.has(id)) return 0;
+        visiting.add(id);
+        const node = h2Map.get(id);
+        let d = 0;
+        if (node) {
+          linksOf(node).forEach(l => {
+            const to = asText(l.to);
+            if (l.kind === "depends_on" && h2Map.has(to)) d = Math.max(d, getH2Depth(to, visiting) + 1);
+          });
+        }
+        depthMemo.set(id, d);
+        return d;
+      };
+      const anyDependsOn = h2List.some(n => linksOf(n).some(l => l.kind === "depends_on" && h2Map.has(asText(l.to))));
+      const stagesMap = new Map();
+      h2List.forEach((h2, idx) => {
+        const stageIdx = anyDependsOn ? getH2Depth(asText(h2.id)) : idx;
+        if (!stagesMap.has(stageIdx)) stagesMap.set(stageIdx, []);
+        stagesMap.get(stageIdx).push(h2);
+      });
+
       // 1. Left Column: Premises & Constraints
-      if (premises.length) {
-        const col = document.createElement("div");
-        col.className = `flow-col ${hasPinsIn(premises) ? "has-grill" : ""}`;
-        const zone = document.createElement("div");
-        zone.className = "lane-zone";
-        zone.id = "premises-zone";
-        zone.innerHTML = `<div class="lane-eyebrow"><span>전제 · 경계</span><span class="mono">${premises.length}</span></div>`;
-        premises.forEach(n => {
-          const el = createDiagramNode(n, diff, allNodes);
-          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
-        });
-        col.appendChild(zone);
-        flowBoard.appendChild(col);
-      }
+      if (premises.length) makeLaneCol("전제 · 경계", premises, "premises-zone");
 
       // 2. Center Milestone Flow Columns: H2 Stages + H3 Subtask Rail
       const sortedStages = [...stagesMap.keys()].sort((a, b) => a - b);
       sortedStages.forEach((sIdx, stepNum) => {
         const stageH2s = stagesMap.get(sIdx) || [];
-        const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(h2.id) || []);
+        const stageChildren = stageH2s.flatMap(h2 => h3ByParent.get(asText(h2.id)) || []);
         const col = document.createElement("div");
         col.className = `flow-col ${hasPinsIn([...stageH2s, ...stageChildren]) ? "has-grill" : ""}`;
 
         stageH2s.forEach((h2, hIdx) => {
           const unit = document.createElement("div");
           unit.className = "stage-unit";
+          const drawn = drawNodeWithPins(h2, ctx, stepNum + 1);
+          if (stepNum === 0 && hIdx === 0) drawn.card.dataset.stageFirst = "true";
+          if (stepNum === sortedStages.length - 1 && hIdx === 0) drawn.card.dataset.stageLast = "true";
+          unit.appendChild(drawn.root);
 
-          const h2El = createDiagramNode(h2, diff, allNodes, stepNum + 1);
-          if (stepNum === 0 && hIdx === 0) h2El.dataset.stageFirst = "true";
-          if (stepNum === sortedStages.length - 1 && hIdx === 0) h2El.dataset.stageLast = "true";
-          unit.appendChild(wrapNodeAndSpeechBubbles(h2El, h2.id, pinsByAnchor, allNodes));
-
-          const kids = h3ByParent.get(h2.id) || [];
+          const kids = h3ByParent.get(asText(h2.id)) || [];
           if (kids.length) {
             const rail = document.createElement("div");
             rail.className = "subtask-rail";
-            kids.forEach(h3 => {
-              const h3El = createDiagramNode(h3, diff, allNodes);
-              rail.appendChild(wrapNodeAndSpeechBubbles(h3El, h3.id, pinsByAnchor, allNodes));
-            });
+            kids.forEach(h3 => rail.appendChild(drawNodeWithPins(h3, ctx).root));
             unit.appendChild(rail);
           }
           col.appendChild(unit);
         });
 
-        flowBoard.appendChild(col);
+        flowFrag.appendChild(col);
       });
 
       // 3. Right Column: Goals & Deliverables
-      if (goals.length) {
-        const col = document.createElement("div");
-        col.className = `flow-col ${hasPinsIn(goals) ? "has-grill" : ""}`;
-        const zone = document.createElement("div");
-        zone.className = "lane-zone";
-        zone.id = "goals-zone";
-        zone.innerHTML = `<div class="lane-eyebrow"><span>목표 · 산출물</span><span class="mono">${goals.length}</span></div>`;
-        goals.forEach(n => {
-          const el = createDiagramNode(n, diff, allNodes);
-          zone.appendChild(wrapNodeAndSpeechBubbles(el, n.id, pinsByAnchor, allNodes));
-        });
-        col.appendChild(zone);
-        flowBoard.appendChild(col);
-      }
+      if (goals.length) makeLaneCol("목표 · 산출물", goals, "goals-zone");
     }
+
+    // Every open question must be visible: pins with no anchor, pins whose anchor is not drawn
+    // (orphan/archived H3, spec-only layout, other pins, zone/kind mismatch) and an active_proposal
+    // that has no card all go to the unanchored row.
+    const unFrag = document.createDocumentFragment();
+    activePins.forEach(pin => {
+      if (ctx.placedPins.has(pin)) return;
+      const note = pin.anchor ? hiddenAnchorNote(asText(pin.anchor), nodeById, layout) : "";
+      unFrag.appendChild(buildBubble(pin, ctx, false, note));
+    });
+    if (proposal && !proposalShown) {
+      const p = proposalObj || {};
+      const synthetic = {
+        id: proposalId ?? "active_proposal",
+        zone: "grill",
+        kind: "proposal",
+        __synthetic: true,
+        title: `Spec 변경 제안 (${asText(p.from_version) || "?"} → ${asText(p.to_version) || "?"})`,
+        summary: asText(p.reason),
+        ask: "이 변경안대로 승인할까요, 아니면 수치를 다르게 조정하거나 기존 스펙을 유지할까요?",
+      };
+      unFrag.appendChild(buildBubble(synthetic, ctx, false, ""));
+    }
+
+    // Top bar
+    const grillCnt = activePins.length;
+    const assumeCnt = activeNodes.filter(n => n.epistemic === "assumption").length;
+    const tbtCnt = activeNodes.filter(n => n.epistemic === "to_be_tested").length;
+    const readiness = asObject(data.freeze_readiness) || { ready: false };
+    const statsHtml = `
+      <span class="stat-item"><span class="status-dot dot-grill"></span>질문 <strong>${grillCnt}</strong></span>
+      <span class="stat-item"><span class="status-dot dot-assume"></span>가정 <strong>${assumeCnt}</strong></span>
+      <span class="stat-item"><span class="status-dot dot-tbt"></span>실험 <strong>${tbtCnt}</strong></span>
+      ${board.phase === "grilling" && readiness.ready ? `<span class="meta-tag ready">동결 가능</span>` : ""}
+    `;
+    const phaseLabel = {
+      grilling: "심문 중",
+      executing: "동결 · 실행 중",
+      revising_spec: "스펙 개정 중",
+    }[board.phase] || asText(board.phase);
+    const violations = asArray(data.tamper_violations).filter(x => asObject(x));
+    const tamperText = violations.map(t => `[${asText(t.id)}] ${asText(t.issue)}${t.code ? ` (${asText(t.code)})` : ""}`).join(" · ");
+
+    // Snapshots popover + Diff select
+    const snaps = asArray(data.snapshots).filter(s => asObject(s) && s.revision != null);
+    const revFrag = document.createDocumentFragment();
+    snaps.slice().reverse().forEach((s, idxRev) => {
+      const isLast = idxRev === 0;
+      const isCur = state.selectedRev === null ? isLast : state.selectedRev === s.revision;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `rev-item ${isCur ? "active" : ""}`;
+      b.innerHTML = `<span class="mono">r${escapeHtml(s.revision)}${isLast ? " · LIVE" : ""}</span><span class="rev-item-summary">${escapeHtml(s.summary || s.action_type || "")}</span>`;
+      b.addEventListener("click", () => {
+        state.selectedRev = isLast ? null : s.revision;
+        document.getElementById("rev-popover").classList.remove("open");
+        fetchState({ force: true });
+      });
+      revFrag.appendChild(b);
+    });
 
     // Bottom History Dock
     const killedNodes = allNodes.filter(n => n.zone === "killed");
-    const specHist = board.spec_history || [];
-    document.getElementById("history-label").textContent =
-      `이력 ${killedNodes.length}${specHist.length ? ` · 스펙 v${specHist.length}` : ""}`;
-    const histPanel = document.getElementById("history-panel");
+    const specHist = asArray(board.spec_history).filter(h => asObject(h));
     let hHtml = "";
     if (specHist.length) {
       hHtml += `<div style="margin-bottom:10px;"><strong style="color:var(--ink);">스펙 버전 이력</strong><div style="margin-top:4px; color:var(--ink-secondary);">` +
@@ -2521,11 +3024,61 @@
     } else if (!specHist.length) {
       hHtml = `<div style="color:var(--ink-muted);">아직 기각되거나 해소된 항목이 없습니다.</div>`;
     }
-    histPanel.innerHTML = hHtml;
 
-    if (state.selectedNodeId && allNodes.some(n => n.id === state.selectedNodeId && n.zone !== "grill")) {
-      openDrawer(state.selectedNodeId);
+    /* ---- commit: everything above was built off-DOM ---- */
+    clearHighlight();
+    state.apiData = data;
+    state.lastBoardHash = renderHash;
+
+    document.getElementById("board-title").textContent = asText(board.title) || "grill-board";
+    const phasePill = document.getElementById("phase-pill");
+    phasePill.className = `meta-tag phase-${asText(board.phase)}`;
+    phasePill.innerHTML = `<span class="status-dot"></span>${escapeHtml(phaseLabel)}`;
+    document.getElementById("version-pill").textContent =
+      `${asText(board.spec_version) || "v0.1"}${data.is_historical ? " (과거)" : ""}`;
+    document.getElementById("stats-row").innerHTML = statsHtml;
+    const mobileStats = document.getElementById("mobile-stats-row");
+    if (mobileStats) mobileStats.innerHTML = statsHtml;
+
+    const tamperBanner = document.getElementById("tamper-banner");
+    if (data.tamper_detected) {
+      tamperBanner.classList.add("visible");
+      document.getElementById("tamper-text").textContent = tamperText || "변조 세부 정보를 읽지 못했습니다.";
+    } else {
+      tamperBanner.classList.remove("visible");
     }
+
+    document.getElementById("rev-trigger").textContent = `r${asText(board.revision) || 1}`;
+    document.getElementById("rev-list").replaceChildren(revFrag);
+    const diffSelect = document.getElementById("diff-base-select");
+    const prevBase = state.diffBaseRev;
+    diffSelect.innerHTML = `<option value="auto">직전 턴 (${diff.baseline_revision ? "r" + escapeHtml(diff.baseline_revision) : "자동"})</option>`;
+    snaps.forEach(s => {
+      const opt = document.createElement("option");
+      opt.value = String(s.revision);
+      opt.textContent = `r${s.revision} 기준`;
+      diffSelect.appendChild(opt);
+    });
+    if ([...diffSelect.options].some(o => o.value === String(prevBase))) diffSelect.value = String(prevBase);
+
+    const unanchoredRow = document.getElementById("unanchored-row");
+    unanchoredRow.replaceChildren(unFrag);
+    unanchoredRow.style.display = unanchoredRow.childElementCount ? "flex" : "none";
+    document.getElementById("flow-board").replaceChildren(flowFrag);
+
+    document.getElementById("history-label").textContent =
+      `이력 ${killedNodes.length}${specHist.length ? ` · 스펙 v${specHist.length}` : ""}`;
+    document.getElementById("history-panel").innerHTML = hHtml;
+
+    if (state.selectedNodeId) {
+      const sel = nodeById.get(state.selectedNodeId);
+      if (sel && sel.zone !== "grill") openDrawer(state.selectedNodeId);
+      else closeDrawer();
+    }
+
+    refreshStitcher();
+    restoreDraftFocus(focusSnap);
+    if (listScroll !== null) viewport.scrollTop = listScroll;
 
     requestAnimationFrame(() => {
       if (!state.hasInitialFitted) {
@@ -2536,6 +3089,7 @@
       }
       drawFlowArrows();
     });
+    return true;
   }
 
   function setSyncPill(mode, text) {
@@ -2544,37 +3098,119 @@
     document.getElementById("sync-text").textContent = text;
   }
 
-  async function fetchState(forceRender = false) {
-    if (forceRender) state.lastBoardHash = "";
-    const params = new URLSearchParams();
-    if (state.selectedRev !== null) params.set("rev", String(state.selectedRev));
-    if (state.diffBaseRev !== "auto") params.set("base", String(state.diffBaseRev));
+  // Render/board-format problems are not network problems: show them separately from "재연결 중".
+  function showRenderError(msg) {
+    document.getElementById("render-error-text").textContent = msg;
+    document.getElementById("render-error-banner").classList.add("visible");
+  }
+  function hideRenderError() {
+    document.getElementById("render-error-banner").classList.remove("visible");
+  }
+
+  function applyState(data, force) {
     try {
-      const res = await fetch("/api/state" + (params.toString() ? "?" + params.toString() : ""), { cache: "no-store" });
-      const data = await res.json();
-      if (!data.ok) {
-        if (data.updating) setSyncPill("updating", "갱신 중");
-        return;
-      }
+      renderDiagram(data, force);
+      hideRenderError();
       setSyncPill(data.updating ? "updating" : "live", data.updating ? "갱신 중" : "LIVE");
-      renderDiagram(data);
-    } catch {
-      setSyncPill("offline", "재연결 중");
+    } catch (err) {
+      console.error("render failed", err);
+      state.lastBoardHash = "";
+      setSyncPill("error", "표시 오류");
+      showRenderError(`보드를 그리는 중 오류가 났습니다 (${err && err.message ? err.message : err}). board.json 형식을 확인하세요.`);
     }
   }
 
-  const es = new EventSource("/events");
-  es.addEventListener("connected", () => { setSyncPill("live", "LIVE"); fetchState(true); });
-  es.addEventListener("updating", () => setSyncPill("updating", "갱신 중"));
+  // Live updates never re-render under the user's cursor: while a draft textarea is focused or an
+  // IME composition is active, the newest state is parked and applied once focus leaves.
+  function shouldDeferRender() {
+    return state.composing || isDraftField(document.activeElement);
+  }
+  // Leaving a field by clicking a card must not lose that click to a re-render, so wait for pointerup.
+  let pointerIsDown = false;
+  document.addEventListener("pointerdown", () => { pointerIsDown = true; }, true);
+  document.addEventListener("pointerup", () => { pointerIsDown = false; if (state.pendingData) flushPendingSoon(); }, true);
+  document.addEventListener("pointercancel", () => { pointerIsDown = false; }, true);
+  function flushPendingSoon() {
+    setTimeout(() => {
+      if (!state.pendingData || pointerIsDown || shouldDeferRender()) return;
+      const data = state.pendingData;
+      const force = state.pendingForce;
+      state.pendingData = null;
+      state.pendingForce = false;
+      applyState(data, force);
+    }, 0);
+  }
+  document.addEventListener("compositionstart", (e) => {
+    if (isDraftField(e.target)) state.composing = true;
+  }, true);
+  document.addEventListener("compositionend", () => {
+    state.composing = false;
+    flushPendingSoon();
+  }, true);
+  document.addEventListener("focusout", (e) => {
+    if (isDraftField(e.target)) flushPendingSoon();
+  }, true);
+
+  async function fetchState(opts = {}) {
+    const force = Boolean(opts.force);
+    const seq = ++state.fetchSeq;
+    const params = {};
+    if (state.selectedRev !== null) params.rev = String(state.selectedRev);
+    if (state.diffBaseRev !== "auto") params.base = String(state.diffBaseRev);
+    let data;
+    try {
+      const res = await fetch(apiUrl("/api/state", params), { cache: "no-store", credentials: "same-origin" });
+      data = await res.json();
+    } catch {
+      if (seq === state.fetchSeq) setSyncPill("offline", "재연결 중");
+      return;
+    }
+    if (seq !== state.fetchSeq) return; // superseded by a newer request
+    if (!asObject(data)) {
+      setSyncPill("error", "응답 오류");
+      showRenderError("서버 응답 형식이 올바르지 않습니다.");
+      return;
+    }
+    if (!data.ok) {
+      if (data.error_code === "REV_NOT_FOUND") {
+        showToast(asText(data.error) || "요청한 리비전을 찾을 수 없어 LIVE로 돌아갑니다.");
+        state.selectedRev = null;
+        fetchState({ force: true });
+        return;
+      }
+      if (data.updating) {
+        setSyncPill("updating", "갱신 중");
+        return;
+      }
+      const denied = data.error_code === "TOKEN_REQUIRED" || data.error_code === "FORBIDDEN_HOST";
+      setSyncPill("error", denied ? "접근 거부" : "보드 오류");
+      showRenderError(asText(data.error) || "보드 상태를 불러오지 못했습니다.");
+      return;
+    }
+    if (shouldDeferRender()) {
+      state.pendingData = data;
+      state.pendingForce = state.pendingForce || force;
+      setSyncPill("pending", "입력 중 · 반영 대기");
+      return;
+    }
+    applyState(data, force);
+  }
+
+  const es = new EventSource(apiUrl("/events"));
+  es.addEventListener("connected", () => fetchState({ force: true }));
+  es.addEventListener("updating", () => { if (!state.pendingData) setSyncPill("updating", "갱신 중"); });
   es.addEventListener("update", () => {
-    if (state.selectedRev === null) fetchState(true);
+    if (state.selectedRev === null) fetchState();
     else setSyncPill("live", "새 리비전 도착");
   });
   es.onerror = () => setSyncPill("offline", "재연결 중");
 
-  window.addEventListener("resize", () => requestAnimationFrame(drawFlowArrows));
+  window.addEventListener("resize", () => {
+    leaveListModeIfWide();
+    requestAnimationFrame(drawFlowArrows);
+  });
   updateTransform();
-  fetchState(true);
+  fetchState({ force: true });
 })();
 </script>
 </body>
