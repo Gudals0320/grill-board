@@ -10,15 +10,22 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
+import http.cookies
 import http.server
+import ipaddress
 import json
+import os
 import queue
+import secrets
+import socket
 import socketserver
 import sys
 import threading
 import time
 import urllib.parse
 import webbrowser
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +37,10 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import board as board_mod  # noqa: E402
+
+# board.py writes locked_seal.json before board.json, so for a moment the seal is one revision
+# ahead and the old board looks "tampered". Hide that window, but never for longer than this.
+SEAL_COMMIT_GRACE_SEC = 3.0
 
 DIFF_TRACKED_FIELDS = (
     "zone",
@@ -133,6 +144,13 @@ class BoardWatcherState:
         self.is_updating_mid_write: bool = False
         self.last_parse_error: str | None = None
 
+        # Snapshot caches keyed by file name and validated by (mtime_ns, size), so that
+        # /api/state does not re-parse every .board_history file on every request.
+        self._snap_lock = threading.Lock()
+        self._snap_meta_cache: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}
+        self._snap_data_cache: OrderedDict[tuple[str, int, int], dict[str, Any]] = OrderedDict()
+        self._seal_ahead: tuple[int, float] | None = None  # (seal revision, first seen monotonic)
+
         self._poll_once(initial=True)
 
     def subscribe(self) -> queue.Queue[tuple[str, dict[str, Any]]]:
@@ -159,57 +177,117 @@ class BoardWatcherState:
                 except queue.Empty:
                     pass
 
-    def list_snapshots(self) -> list[dict[str, Any]]:
+    _SNAP_DATA_CACHE_MAX = 8
+
+    def _remember_snapshot_data(self, key: tuple[str, int, int], data: dict[str, Any]) -> None:
+        # caller holds self._snap_lock
+        self._snap_data_cache[key] = data
+        self._snap_data_cache.move_to_end(key)
+        while len(self._snap_data_cache) > self._SNAP_DATA_CACHE_MAX:
+            self._snap_data_cache.popitem(last=False)
+
+    def _read_snapshot(self, p: Path, sig: tuple[int, int]) -> dict[str, Any] | None:
+        # caller holds self._snap_lock
+        key = (p.name, sig[0], sig[1])
+        cached = self._snap_data_cache.get(key)
+        if cached is not None:
+            self._snap_data_cache.move_to_end(key)
+            return cached
+        try:
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        self._remember_snapshot_data(key, data)
+        return data
+
+    @staticmethod
+    def _snapshot_meta(name: str, data: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not isinstance(data, dict) or "revision" not in data:
+            return None
+        try:
+            revision = int(data.get("revision", 0))
+        except (TypeError, ValueError):
+            return None
+        last_act = data.get("last_action")
+        if not isinstance(last_act, dict):
+            last_act = {}
+        return {
+            "file": name,
+            "revision": revision,
+            "spec_version": data.get("spec_version", ""),
+            "phase": data.get("phase", ""),
+            "updated_at": data.get("updated_at", ""),
+            "action_type": last_act.get("type", ""),
+            "summary": last_act.get("summary", ""),
+        }
+
+    def _snapshot_index(self) -> dict[int, tuple[dict[str, Any], tuple[int, int]]]:
+        """revision -> (meta, (mtime_ns, size)); later file names win for duplicate revisions."""
         hist_dir = self.paths["history"]
-        if not hist_dir.exists():
-            return []
-        snaps: list[dict[str, Any]] = []
-        for p in sorted(hist_dir.glob("*.json")):
-            if p.name == "locked_seal.json":
-                continue
-            try:
-                data = json.loads(p.read_text(encoding="utf-8-sig"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            if not isinstance(data, dict) or "revision" not in data:
-                continue
-            last_act = data.get("last_action") or {}
-            snaps.append({
-                "file": p.name,
-                "revision": int(data.get("revision", 0)),
-                "spec_version": data.get("spec_version", ""),
-                "phase": data.get("phase", ""),
-                "updated_at": data.get("updated_at", ""),
-                "action_type": last_act.get("type", ""),
-                "summary": last_act.get("summary", ""),
-            })
-        # Deduplicate by revision keeping latest file if multiple exist
-        by_rev: dict[int, dict[str, Any]] = {}
-        for s in snaps:
-            by_rev[s["revision"]] = s
-        return [by_rev[r] for r in sorted(by_rev)]
-
-    def load_snapshot_by_rev(self, rev: int) -> dict[str, Any] | None:
-        for s in self.list_snapshots():
-            if s["revision"] == rev:
-                p = self.paths["history"] / s["file"]
+        try:
+            files = sorted(p for p in hist_dir.glob("*.json") if p.name != "locked_seal.json")
+        except OSError:
+            files = []
+        by_rev: dict[int, tuple[dict[str, Any], tuple[int, int]]] = {}
+        seen: set[str] = set()
+        with self._snap_lock:
+            for p in files:
                 try:
-                    return json.loads(p.read_text(encoding="utf-8-sig"))
-                except (OSError, json.JSONDecodeError):
-                    return None
-        return None
+                    st = p.stat()
+                except OSError:
+                    continue
+                sig = (st.st_mtime_ns, st.st_size)
+                seen.add(p.name)
+                cached = self._snap_meta_cache.get(p.name)
+                if cached is not None and cached[0] == sig:
+                    meta = cached[1]
+                else:
+                    meta = self._snapshot_meta(p.name, self._read_snapshot(p, sig))
+                    self._snap_meta_cache[p.name] = (sig, meta)
+                if meta is not None:
+                    by_rev[meta["revision"]] = (meta, sig)
+            for stale in [name for name in self._snap_meta_cache if name not in seen]:
+                del self._snap_meta_cache[stale]
+        return by_rev
 
-    def _ensure_external_edit_snapshotted(self, board: dict[str, Any]) -> None:
-        """If someone edited board.json directly without bumping .board_history, record it."""
-        snaps = self.list_snapshots()
-        if not snaps:
-            return
-        latest_snap = self.load_snapshot_by_rev(snaps[-1]["revision"])
-        if latest_snap is None:
-            return
-        if latest_snap.get("nodes") != board.get("nodes") and latest_snap.get("revision") == board.get("revision"):
-            # External direct edit detected without revision bump — keep board intact for tamper check
-            pass
+    def list_snapshots(self) -> list[dict[str, Any]]:
+        index = self._snapshot_index()
+        return [dict(index[r][0]) for r in sorted(index)]
+
+    def load_snapshot_by_rev(
+        self,
+        rev: int,
+        index: dict[int, tuple[dict[str, Any], tuple[int, int]]] | None = None,
+    ) -> dict[str, Any] | None:
+        if index is None:
+            index = self._snapshot_index()
+        entry = index.get(rev)
+        if entry is None:
+            return None
+        meta, sig = entry
+        with self._snap_lock:
+            return self._read_snapshot(self.paths["history"] / meta["file"], sig)
+
+    def _seal_revision(self) -> int | None:
+        try:
+            seal = json.loads(self.paths["seal"].read_text(encoding="utf-8-sig"))
+            return int(seal.get("revision"))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return None
+
+    def _commit_in_flight(self, live_rev: int) -> bool:
+        """True while the seal is ahead of board.json for less than SEAL_COMMIT_GRACE_SEC."""
+        seal_rev = self._seal_revision()
+        now = time.monotonic()
+        with self.lock:
+            if seal_rev is None or seal_rev <= live_rev:
+                self._seal_ahead = None
+                return False
+            if self._seal_ahead is None or self._seal_ahead[0] != seal_rev:
+                self._seal_ahead = (seal_rev, now)
+            return now - self._seal_ahead[1] < SEAL_COMMIT_GRACE_SEC
 
     def _poll_once(self, initial: bool = False) -> None:
         bpath = self.paths["board"]
@@ -226,7 +304,7 @@ class BoardWatcherState:
         try:
             text = raw_bytes.decode("utf-8-sig")
             parsed = json.loads(text)
-            if not isinstance(parsed, dict) or "nodes" not in parsed:
+            if not isinstance(parsed, dict) or not isinstance(parsed.get("nodes"), list):
                 raise ValueError("board.json 최상위 구조에 nodes가 없습니다.")
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
             # Mid-write or temporarily invalid JSON: hold last valid state and emit `updating`
@@ -244,7 +322,6 @@ class BoardWatcherState:
             self.last_hash = cur_hash
             self.is_updating_mid_write = False
             self.last_parse_error = None
-            self._ensure_external_edit_snapshotted(parsed)
 
         if not initial:
             self._broadcast(
@@ -279,39 +356,76 @@ class BoardWatcherState:
                 "error": parse_error or f"board.json을 아직 찾을 수 없습니다: {self.paths['board']}",
             }
 
-        snapshots = self.list_snapshots()
-        live_rev = int(live_board.get("revision", 1))
+        index = self._snapshot_index()
+        snapshots = [dict(index[r][0]) for r in sorted(index)]
+        try:
+            live_rev = int(live_board.get("revision", 1))
+        except (TypeError, ValueError):
+            live_rev = 1
 
         if view_rev is not None and view_rev != live_rev:
-            target_board = self.load_snapshot_by_rev(view_rev) or live_board
+            snap_board = self.load_snapshot_by_rev(view_rev, index)
+            if snap_board is None:
+                # Never pass the live board off as a historical snapshot.
+                return {
+                    "ok": False,
+                    "error_code": "REV_NOT_FOUND",
+                    "error": f"리비전 r{view_rev} 스냅샷을 찾을 수 없습니다 (현재 LIVE r{live_rev}).",
+                    "updating": updating,
+                    "live_revision": live_rev,
+                    "requested_revision": view_rev,
+                }
+            target_board = snap_board
             is_historical = True
         else:
             target_board = live_board
             is_historical = False
 
-        target_rev = int(target_board.get("revision", 1))
+        try:
+            target_rev = int(target_board.get("revision", 1))
+        except (TypeError, ValueError):
+            target_rev = live_rev
 
         # Pick baseline snapshot for Semantic Diff
         baseline_board: dict[str, Any] | None = None
         if base_rev is not None:
-            baseline_board = self.load_snapshot_by_rev(base_rev)
+            baseline_board = self.load_snapshot_by_rev(base_rev, index)
         else:
             prev_revs = [s["revision"] for s in snapshots if s["revision"] < target_rev]
             if prev_revs:
-                baseline_board = self.load_snapshot_by_rev(prev_revs[-1])
+                baseline_board = self.load_snapshot_by_rev(prev_revs[-1], index)
             elif not is_historical and snapshots:
                 # If live board was externally modified without rev bump, compare against latest snapshot!
-                latest_snap = self.load_snapshot_by_rev(snapshots[-1]["revision"])
+                latest_snap = self.load_snapshot_by_rev(snapshots[-1]["revision"], index)
                 if latest_snap and latest_snap.get("nodes") != target_board.get("nodes"):
                     baseline_board = latest_snap
 
-        diff = compute_semantic_diff(baseline_board, target_board)
-        tamper = board_mod.check_tamper(self.board_dir, live_board)
-        readiness = board_mod.evaluate_freeze_readiness(target_board)
+        # A hand-edited board may be structurally broken; report it instead of dropping the
+        # connection (which the viewer would misreport as "offline").
+        server_warnings: list[str] = []
+        try:
+            diff = compute_semantic_diff(baseline_board, target_board)
+        except Exception as exc:  # noqa: BLE001
+            diff = compute_semantic_diff(None, target_board)
+            server_warnings.append(f"Semantic Diff 계산 실패: {exc!r}")
+        try:
+            tamper = board_mod.check_tamper(self.board_dir, live_board)
+        except Exception as exc:  # noqa: BLE001
+            tamper = [{"id": "__board__", "issue": f"변조 검사 실패(보드 구조 오류): {exc!r}"}]
+        if tamper and self._commit_in_flight(live_rev):
+            # A board.py commit is half-written (seal first, board.json next): not tampering.
+            tamper = []
+            updating = True
+        try:
+            readiness = board_mod.evaluate_freeze_readiness(target_board)
+        except Exception as exc:  # noqa: BLE001
+            readiness = {"ready": False, "blockers": [f"동결 준비도 계산 실패(보드 구조 오류): {exc!r}"]}
         try:
             warnings = board_mod.validate_board_structure(target_board)
         except board_mod.BoardError as err:
             warnings = [err.message]
+        except Exception as exc:  # noqa: BLE001
+            warnings = [f"보드 구조 검사 실패: {exc!r}"]
 
         return {
             "ok": True,
@@ -325,16 +439,121 @@ class BoardWatcherState:
             "tamper_detected": len(tamper) > 0,
             "tamper_violations": tamper,
             "freeze_readiness": readiness,
-            "warnings": warnings,
+            "warnings": server_warnings + warnings,
         }
 
 
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second process bind a port that is already LISTENING,
+    # so two boards would silently share one port and the busy-port fallback would never run.
+    # Bind exclusively there; on POSIX SO_REUSEADDR only allows rebinding over TIME_WAIT.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self) -> None:
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass
+        super().server_bind()
 
 
-def make_handler(state: BoardWatcherState):
+class ThreadingHTTPServerV6(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
+def is_loopback_host(host: str) -> bool:
+    h = (host or "").strip().strip("[]").lower()
+    if h == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(h).is_loopback
+    except ValueError:
+        return False
+
+
+def _is_wildcard_host(host: str) -> bool:
+    return (host or "").strip().strip("[]") in {"", "0.0.0.0", "::"}
+
+
+def _url_host(host: str) -> str:
+    h = host.strip().strip("[]")
+    return f"[{h}]" if ":" in h else h
+
+
+def _guess_lan_ip() -> str:
+    # UDP connect sends no packets; it only asks the OS which interface would route out.
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            return probe.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+class ServerSecurity:
+    """Per-run access policy.
+
+    - Loopback bind: only Host headers naming the bound loopback host:port are served
+      (blocks DNS-rebinding pages from reading /api/state).
+    - Non-loopback bind (LAN/mobile): a random per-run token is required, either as
+      ?token=... or as the HttpOnly SameSite=Strict cookie set on first page load.
+    """
+
+    def __init__(self, check_host: bool, token: str | None, bound_host: str = "127.0.0.1"):
+        self.check_host = check_host
+        self.token = token
+        self.bound_host = bound_host
+
+    def cookie_name(self, port: int) -> str:
+        # Cookies are not port-scoped, so two boards on one host must not share a name.
+        return f"gb_token_{port}"
+
+    def allowed_hosts(self, port: int) -> set[str]:
+        names = {"127.0.0.1", "localhost", "[::1]", _url_host(self.bound_host).lower()}
+        allowed = {f"{n}:{port}" for n in names}
+        if port == 80:
+            allowed |= names
+        return allowed
+
+    def host_ok(self, host_header: str | None, port: int) -> bool:
+        if not self.check_host:
+            return True
+        return (host_header or "").strip().lower() in self.allowed_hosts(port)
+
+    def token_ok(self, query_token: str | None, cookie_header: str | None, port: int) -> bool:
+        if not self.token:
+            return True
+        expected = self.token.encode("utf-8")
+        if query_token and hmac.compare_digest(query_token.encode("utf-8"), expected):
+            return True
+        if cookie_header:
+            jar = http.cookies.SimpleCookie()
+            try:
+                jar.load(cookie_header)
+            except http.cookies.CookieError:
+                return False
+            morsel = jar.get(self.cookie_name(port))
+            if morsel is not None and hmac.compare_digest(morsel.value.encode("utf-8"), expected):
+                return True
+        return False
+
+
+def security_for_host(host: str, token_required: bool | None = None) -> ServerSecurity:
+    bind_host = (host or "").strip().strip("[]")
+    loopback = is_loopback_host(bind_host)
+    need_token = (not loopback) if token_required is None else bool(token_required)
+    return ServerSecurity(
+        check_host=loopback,
+        token=secrets.token_urlsafe(24) if need_token else None,
+        bound_host=bind_host or "0.0.0.0",
+    )
+
+
+def make_handler(state: BoardWatcherState, security: ServerSecurity | None = None):
+    sec = security or ServerSecurity(check_host=False, token=None)
+
     class GrillBoardHandler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:
             return
@@ -348,10 +567,31 @@ def make_handler(state: BoardWatcherState):
             self.end_headers()
             self.wfile.write(body)
 
+        def _authorize(self, qs: dict[str, list[str]]) -> bool:
+            port = int(self.server.server_address[1])
+            if not sec.host_ok(self.headers.get("Host"), port):
+                self._send_json(403, {
+                    "ok": False,
+                    "error_code": "FORBIDDEN_HOST",
+                    "error": "허용되지 않은 Host 헤더입니다. serve가 출력한 127.0.0.1/localhost 주소로 접속하세요.",
+                })
+                return False
+            if not sec.token_ok((qs.get("token") or [""])[0], self.headers.get("Cookie"), port):
+                self._send_json(403, {
+                    "ok": False,
+                    "error_code": "TOKEN_REQUIRED",
+                    "error": "접속 토큰이 없거나 틀렸습니다. serve가 출력한 URL(?token=… 포함)로 접속하세요.",
+                })
+                return False
+            return True
+
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             route = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
+
+            if not self._authorize(qs):
+                return
 
             if route in {"/", "/index.html"}:
                 if not VIEWER_HTML_PATH.exists():
@@ -361,6 +601,13 @@ def make_handler(state: BoardWatcherState):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                if sec.token:
+                    port = int(self.server.server_address[1])
+                    self.send_header(
+                        "Set-Cookie",
+                        f"{sec.cookie_name(port)}={sec.token}; Path=/; HttpOnly; SameSite=Strict",
+                    )
                 self.send_header("Content-Length", str(len(html)))
                 self.end_headers()
                 self.wfile.write(html)
@@ -370,7 +617,8 @@ def make_handler(state: BoardWatcherState):
                 view_rev = int(qs["rev"][0]) if "rev" in qs and qs["rev"][0].isdigit() else None
                 base_rev = int(qs["base"][0]) if "base" in qs and qs["base"][0].isdigit() else None
                 payload = state.build_api_state(view_rev=view_rev, base_rev=base_rev)
-                self._send_json(200, payload)
+                status = 404 if payload.get("error_code") == "REV_NOT_FOUND" else 200
+                self._send_json(status, payload)
                 return
 
             if route == "/events":
@@ -405,32 +653,73 @@ def make_handler(state: BoardWatcherState):
     return GrillBoardHandler
 
 
+def _force_utf8_stdio() -> None:
+    # The startup JSON carries Korean paths/titles; a cp949/cp1252 console must not crash it.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+def create_server(
+    board_dir: Path,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    token_required: bool | None = None,
+) -> tuple[ThreadingHTTPServer, BoardWatcherState, dict[str, Any]]:
+    """Bind the server (falling back to a free port if `port` is busy) and start the watcher.
+
+    token_required=None means: require a token exactly when `host` is not loopback.
+    """
+    bind_host = (host or "").strip().strip("[]")
+    security = security_for_host(bind_host, token_required)
+
+    state = BoardWatcherState(Path(board_dir))
+    handler = make_handler(state, security)
+    server_cls = ThreadingHTTPServerV6 if ":" in bind_host else ThreadingHTTPServer
+    port_fallback = False
+    try:
+        server = server_cls((bind_host, port), handler)
+    except OSError:
+        # Requested port (default 8765) is busy, e.g. another board's server: use a free one.
+        if port == 0:
+            raise
+        server = server_cls((bind_host, 0), handler)
+        port_fallback = True
+
+    actual_port = int(server.server_address[1])
+    shown_host = _guess_lan_ip() if _is_wildcard_host(bind_host) else bind_host
+    url = f"http://{_url_host(shown_host)}:{actual_port}/"
+    if security.token:
+        url += f"?token={security.token}"
+
+    info: dict[str, Any] = {
+        "ok": True,
+        "url": url,
+        "port": actual_port,
+        "board_dir": str(state.board_dir),
+    }
+    if security.token:
+        info["token_required"] = True
+    if port_fallback:
+        info["requested_port"] = port
+        info["note"] = f"요청한 포트({port})가 이미 사용 중이어서 빈 포트({actual_port})로 자동 전환했습니다."
+
+    threading.Thread(target=state.watch_loop, daemon=True).start()
+    return server, state, info
+
+
 def run_server(
     board_dir: Path,
     host: str = "127.0.0.1",
     port: int = 8765,
     open_browser: bool = False,
+    token_required: bool | None = None,
 ) -> int:
-    state = BoardWatcherState(board_dir)
-    watcher_thread = threading.Thread(target=state.watch_loop, daemon=True)
-    watcher_thread.start()
-
-    try:
-        server = ThreadingHTTPServer((host, port), make_handler(state))
-    except OSError:
-        # Fallback to OS-assigned free port if default 8765 is already occupied
-        if port != 0:
-            server = ThreadingHTTPServer((host, 0), make_handler(state))
-        else:
-            raise
-
-    actual_host, actual_port = server.server_address[:2]
-    url = f"http://{actual_host}:{actual_port}/"
-    info = {
-        "ok": True,
-        "url": url,
-        "board_dir": str(board_dir.resolve()),
-    }
+    _force_utf8_stdio()
+    server, state, info = create_server(board_dir, host=host, port=port, token_required=token_required)
+    url = info["url"]
     sys.stdout.write(json.dumps(info, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
@@ -450,8 +739,8 @@ def run_server(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="grill-board 로컬 실시간 뷰어 서버")
     p.add_argument("board_dir", help="board.json이 위치한 폴더")
-    p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--host", default="127.0.0.1", help="바인딩 호스트 (루프백이 아니면 접속 토큰 필요)")
+    p.add_argument("--port", type=int, default=8765, help="포트 (사용 중이면 빈 포트로 자동 전환, 0이면 자동 할당)")
     p.add_argument("--open", action="store_true", help="브라우저 자동 열기")
     args = p.parse_args(argv)
     return run_server(Path(args.board_dir), host=args.host, port=args.port, open_browser=args.open)
