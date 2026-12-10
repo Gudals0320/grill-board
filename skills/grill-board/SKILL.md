@@ -31,7 +31,8 @@ description: 공학 연구나 소프트웨어 개발의 초기 스펙 심문(2D 
 
 5. **동결된 Spec과 H2 검증 게이트는 절대 임의로 고치지 않는다 (Patch-only & Seal).**
    - `board.json`을 직접 편집하거나 통째로 새로 쓰지 않고 반드시 `python <스킬 폴더>/scripts/board.py` 명령만 쓴다.
-   - `freeze` 이후에는 `locked` 상태인 Spec과 H2 제목·검증 게이트가 SHA-256 해시(`locked_seal.json`)로 봉인된다. 반증이 나오면 몰래 수치를 낮추지 말고 `propose-spec`으로 변경 제안 말풍선을 올려 사용자의 승인을 받는다.
+   - `freeze` 이후에는 모든 Spec 노드와 H2 제목·검증 게이트(완료한 H2는 증거까지)가 SHA-256 해시(`locked_seal.json`)로 봉인된다. 봉인 파일이 사라지거나, 해시가 맞지 않거나, 봉인 밖의 Spec·H2 노드가 생겨도 변조로 잡힌다.
+   - 반증이 나오면 몰래 수치를 낮추지 말고 `propose-spec`으로 변경 제안 말풍선을 올려 사용자의 승인을 받는다. 동결 뒤에 새 Spec·H2 노드를 넣을 때도 `propose-spec`만 쓴다.
 
 ---
 
@@ -77,7 +78,8 @@ description: 공학 연구나 소프트웨어 개발의 초기 스펙 심문(2D 
    python <스킬 폴더>/scripts/board.py init <보드 폴더> --title "<제목>" --domain research --from-json <초안.json>
    python <스킬 폴더>/scripts/board.py serve <보드 폴더> --port 8765
    ```
-3. 채팅에는 보드 내용을 길게 복창하지 말고, **뷰어 주소(`http://127.0.0.1:8765/`)와 말풍선 몇 개를 띄웠는지만 두세 줄로 안내**해 사용자가 보드에서 직접 답변을 적어 복사해 주게 한다.
+   `serve`는 첫 줄에 `{"ok": true, "url": ..., "port": ...}` JSON을 출력한다. 8765 포트가 이미 쓰이고 있으면 빈 포트로 자동 전환하고 `requested_port`와 `note`를 함께 적으므로, 사용자에게는 항상 출력된 `url`을 안내한다.
+3. 채팅에는 보드 내용을 길게 복창하지 말고, **`serve`가 출력한 뷰어 주소(`url`)와 말풍선 몇 개를 띄웠는지만 두세 줄로 안내**해 사용자가 보드에서 직접 답변을 적어 복사해 주게 한다.
 
 ### 2단계: 사용자의 직접 답변 패치 및 수렴 (`patch`)
 
@@ -89,10 +91,13 @@ python <스킬 폴더>/scripts/board.py patch <보드 폴더> --file <패치.jso
 
 - 해소된 질문 말풍선과 기각된 대안은 삭제하지 않고 `resolve` 또는 `kill`로 넘긴다(좌하단 기각·해소 이력에 보존되어 버린 대안의 재등장을 막는다).
 - 패치 결과 JSON의 `"freeze_ready": true`가 될 때까지 짧은 턴으로 수렴시킨다.
+- 사용자가 말풍선에 쓰던 답변 초안은 patch로 보드가 바뀌어도 뷰어에 그대로 남고, 그 말풍선을 해소(`resolve`)하거나 기각(`kill`)할 때만 지워진다.
 
 ### 3단계: 종료 게이트 확인 및 Spec 동결 (`freeze`)
 
-활성 `Grill Pin == 0`, 활성 `Assumption == 0`, 모든 `H2`에 검증 게이트(`gate`)가 있으면 사용자의 확인을 받아 동결한다.
+활성 `Grill Pin == 0`, 활성 `Assumption == 0`, 모든 `H2`에 검증 게이트(`gate`)가 있고 `to_be_tested` Spec마다 그것을 검증하는 마일스톤의 `verifies` 링크가 있으면 사용자의 확인을 받아 동결한다.
+
+`freeze`는 심문(`grilling`) 단계에서만 쓸 수 있고, 한 번 쓴 버전 번호는 다시 쓸 수 없다(`SPEC_VERSION_EXISTS`). 동결 뒤에 버전을 바꾸려면 5단계를 따른다.
 
 ```bash
 python <스킬 폴더>/scripts/board.py freeze <보드 폴더> --version v1.0 --reason "초기 심문 완료 및 Spec 동결"
@@ -100,7 +105,7 @@ python <스킬 폴더>/scripts/board.py freeze <보드 폴더> --version v1.0 --
 
 ### 4단계: 롤링 마일스톤 개정 및 완료 H2 증거 압축 (`executing`)
 
-- **활성 H3 진행 및 다음 H3 펼치기 (`patch`)**: 현재 H3 상태를 갱신하고 다음 1~3스텝 H3를 구체화한다.
+- **활성 H3 진행 및 다음 H3 펼치기 (`patch`)**: 현재 H3 상태를 갱신하고 다음 1~3스텝 H3를 구체화한다. 새 H3에는 `"zone": "milestone", "kind": "h3", "parent": "<H2 ID>"`를 꼭 적는다. `kind`를 빼면 H2로 해석되고, 동결 뒤에는 새 H2 추가가 `LOCKED_H2_ADD_DENIED`로 거부된다.
 - **완료된 H2를 증거(Evidence)로 압축·동결 (`complete-h2`)**:
   ```bash
   python <스킬 폴더>/scripts/board.py complete-h2 <보드 폴더> M1 \
@@ -109,6 +114,7 @@ python <스킬 폴더>/scripts/board.py freeze <보드 폴더> --version v1.0 --
     --artifact "results/m1_convergence.json" \
     --lock-verified
   ```
+  `complete-h2`는 H2마다 한 번만 실행된다(`H2_ALREADY_ARCHIVED`). 그 H2나 하위 H3에 열린 질문 말풍선·변경 제안이 남아 있으면 거부되므로(`H2_OPEN_GRILLS`) 먼저 patch로 해소한다. 동결 뒤 `to_be_tested` Spec을 `locked`로 확정하는 방법은 `--lock-verified`뿐이다.
 
 ### 5단계: 반증 발생 시 Spec 버전 변경 제안 (`revising_spec`)
 
@@ -121,7 +127,9 @@ python <스킬 폴더>/scripts/board.py propose-spec <보드 폴더> \
   --evidence "results/m2_data.csv" \
   --file <제안서.json>
 ```
-사용자가 제안 말풍선에 승인/조정 의견을 적어 보내면 `signoff-spec`(기각 시 `reject-spec`)으로 닫는다.
+제안서 JSON은 `{"changes": [{"op": "update", "target_id": "S2", "patch": {"gate": "..."}, "reason": "..."}]}` 형식이고, `op`는 `update`·`add`·`kill` 중 하나다(자세한 형식은 [references/schema-and-cli.md](references/schema-and-cli.md)). 제안 말풍선(`P#`)의 내용은 실제 변경 내역에서 자동으로 만들어지며 patch로 고칠 수 없다.
+
+사용자가 제안 말풍선에 승인/조정 의견을 적어 보내면 `signoff-spec`(기각 시 `reject-spec`)으로 닫는다. `signoff-spec`은 제안 뒤에 내용이 바뀌지 않았는지 해시로 확인한 다음 제안 그대로 적용한다. 수치를 조정해야 하면 `reject-spec` 후 새로 제안한다.
 
 ## 들어 있는 것과 상세 레퍼런스
 
