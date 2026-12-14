@@ -1613,6 +1613,31 @@ def _freeze_epistemic(node: dict[str, Any]) -> None:
         node["epistemic"] = "locked"
 
 
+PROPOSAL_REASON_SOFT_LIMIT = 120
+PROPOSAL_DIGEST_MAX_ITEMS = 3
+
+
+def shorten_text(text: Any, limit: int) -> str:
+    s = " ".join(str(text or "").split())
+    return s if len(s) <= limit else s[: limit - 1].rstrip() + "…"
+
+
+def proposal_change_digest(changes: list[dict[str, Any]]) -> str:
+    """One short line for the proposal bubble, e.g. '변경 4건: S2.gate, M3.title, D2(폐기) 외 1건'."""
+    op_suffix = {"add": "(추가)", "kill": "(폐기)"}
+    names: list[str] = []
+    for ch in changes:
+        tid = ch.get("target_id", "?")
+        if ch.get("op") == "update":
+            fields = list((ch.get("after") or {}).keys())
+            names.append(f"{tid}.{fields[0]}" if len(fields) == 1 else f"{tid}({len(fields)}개 필드)")
+        else:
+            names.append(f"{tid}{op_suffix.get(ch.get('op'), '')}")
+    shown = ", ".join(names[:PROPOSAL_DIGEST_MAX_ITEMS])
+    rest = len(names) - PROPOSAL_DIGEST_MAX_ITEMS
+    return f"변경 {len(names)}건: {shown}" + (f" 외 {rest}건" if rest > 0 else "")
+
+
 def simulate_proposal_change(
     node_map: dict[str, dict[str, Any]], change: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -1763,13 +1788,10 @@ def cmd_propose_spec(args: argparse.Namespace) -> dict[str, Any]:
         "anchor": first_anchor,
         "title": f"Spec 변경 제안 ({from_ver} → {to_ver})",
         "summary": args.reason,
-        "thread": [
-            args.reason,
-            f"근거 데이터: {evidence_ref or '명시되지 않음'}",
-            "바뀌는 항목 (승인 시 그대로 적용):\n" + "\n".join(change_lines),
-        ],
-        "recommendation": f"반증 데이터가 확인되었으므로 {to_version_label(to_ver)}로 개정 후 영향받는 마일스톤({', '.join(sorted(impacted))}) 기준으로 이어가는 것을 추천합니다.",
-        "ask": "이 변경안대로 승인할까요, 아니면 수치를 다르게 조정하거나 기존 스펙을 유지할까요?",
+        # The bubble stays short (what + why); the full change list lives in the drawer (body).
+        "thread": [shorten_text(args.reason, PROPOSAL_REASON_SOFT_LIMIT), proposal_change_digest(normalized_changes)],
+        "recommendation": f"{to_version_label(to_ver)}로 개정을 추천합니다. 전체 변경 내역은 아래 '전체 변경 내역 보기'를 펼쳐 확인하세요.",
+        "ask": "이대로 승인할까요, 아니면 조정할 점이 있나요?",
         "links": [{"to": nid, "kind": "impacts"} for nid in sorted(impacted) if nid in node_map],
         "body": (
             f"### 변경 사유\n{args.reason}\n\n"
@@ -1807,6 +1829,16 @@ def cmd_propose_spec(args: argparse.Namespace) -> dict[str, Any]:
         f"Spec 변경 제안 ({from_ver} → {to_ver}): {args.reason}",
         seal_data=seal,
     )
+    # Nudge the agent toward approval requests a person can actually read.
+    reason_len = len(" ".join(str(args.reason or "").split()))
+    if reason_len > PROPOSAL_REASON_SOFT_LIMIT:
+        warnings.append(
+            f"--reason가 {reason_len}자로 깁니다. 말풍선에는 {PROPOSAL_REASON_SOFT_LIMIT}자까지만 보이니 한 문장으로 줄이고, 자세한 근거는 --evidence 파일에 두세요."
+        )
+    if len(normalized_changes) > PROPOSAL_DIGEST_MAX_ITEMS:
+        warnings.append(
+            f"변경이 {len(normalized_changes)}건입니다. 사람이 한 번에 판단하기 어려우니 결정 단위로 제안을 나누는 것을 고려하세요."
+        )
     return {
         "ok": True,
         "action": "propose-spec",

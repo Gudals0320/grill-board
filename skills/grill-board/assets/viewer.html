@@ -1227,6 +1227,7 @@
       display: none;
     }
     .hud-zoom { min-width: 36px; font-size: 11px; }
+    .question-nav { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
     .hud-btn { padding: 5px 8px; font-size: 11.5px; }
 
     .stitcher-dock {
@@ -1273,6 +1274,51 @@
     /* Prevent iOS Safari input auto-zoom */
     .reply-textarea, .stitch-preview { font-size: 16px; }
   }
+
+  /* Question navigator: jump between question bubbles (unanswered first) */
+  .question-nav {
+    position: fixed;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 37;
+    display: none;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--grill-accent);
+    border-radius: 999px;
+    box-shadow: var(--shadow-float);
+  }
+  .question-nav.visible { display: inline-flex; }
+  .question-nav .hud-btn { white-space: nowrap; }
+  .question-nav .qnav-label { font-size: 12px; font-weight: 650; color: var(--ink); padding: 0 6px; white-space: nowrap; cursor: pointer; }
+  .question-nav .qnav-left { font-size: 11px; font-weight: 600; color: var(--grill-accent); }
+  .world.nav-animating { transition: transform 0.38s ease; }
+  .grill-card.nav-focus { animation: qnavPulse 1.4s ease-out 1; }
+  @keyframes qnavPulse {
+    0% { box-shadow: 0 0 0 0 var(--grill-accent); }
+    40% { box-shadow: 0 0 0 6px var(--grill-accent); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  .proposal-details { margin: 0 16px 12px 16px; }
+  .proposal-details > summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--proposal-pill-ink);
+    padding: 6px 2px;
+    list-style: none;
+  }
+  .proposal-details > summary::-webkit-details-marker { display: none; }
+  .proposal-details > summary::before { content: "▸ "; }
+  .proposal-details[open] > summary::before { content: "▾ "; }
+  .proposal-details .proposal-apply { margin: 4px 0 0 0; max-height: 340px; overflow-y: auto; }
+  .proposal-details .qnav-warn { color: var(--assume-pill-ink); font-weight: 600; }
+  .grill-card.kind-proposal .grill-thread p { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -1356,6 +1402,12 @@
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
     <span id="history-label">이력 0</span>
   </button>
+</div>
+
+<div class="question-nav" id="question-nav" role="navigation" aria-label="질문 이동">
+  <button class="hud-btn" id="qnav-prev" aria-label="이전 질문" title="이전 질문 (P)">‹</button>
+  <span class="qnav-label" id="qnav-label" title="다음 질문으로 (N)">질문</span>
+  <button class="hud-btn" id="qnav-next" aria-label="다음 질문" title="다음 질문 (N) — 아직 답하지 않은 질문부터">다음 질문 ›</button>
 </div>
 
 <div class="hud-center hud-zoom-group">
@@ -2248,7 +2300,10 @@
     bubble.className = `grill-card ${isProposal ? "kind-proposal" : ""} ${hasTail ? "has-tail" : ""} ${savedAns.trim() ? "has-answer" : ""} ${isSkipped ? "is-skipped" : ""}`;
     bubble.dataset.nodeId = pinId;
 
-    const breaths = getBubbleBreaths(pin);
+    let breaths = getBubbleBreaths(pin);
+    if (isProposal) {
+      breaths = breaths.slice(0, 2).map(t => (t.length > 160 ? t.slice(0, 159).trimEnd() + "…" : t));
+    }
     let recText = asText(pin.recommendation);
     let recLabel = "추천 방향";
     const opts = optionsOf(pin);
@@ -2269,7 +2324,12 @@
       const statusNote = PROPOSAL_STATUS_NOTES[extra.proposalStatus];
       if (statusNote) proposalHtml += `<div class="grill-anchor-note" style="margin:0 16px 10px 16px;">${escapeHtml(statusNote)}</div>`;
       if (extra.proposalStatus === "linked" || extra.proposalStatus === "synthetic") {
-        proposalHtml += renderProposalApply(extra.proposal, extra.nodeById || new Map());
+        // Collapsed by default: the bubble shows what/why in two lines, the full list is one click away.
+        const applyHtml = renderProposalApply(extra.proposal, extra.nodeById || new Map());
+        const nChanges = asArray(asObject(extra.proposal) ? extra.proposal.changes : null).length;
+        const blocked = applyHtml.includes("이대로는 승인되지 않습니다");
+        const isOpen = Boolean(state.openProposalDetails && state.openProposalDetails[pinId]);
+        proposalHtml += `<details class="proposal-details"${isOpen ? " open" : ""}><summary>전체 변경 내역 ${nChanges ? nChanges + "건 " : ""}보기${blocked ? ' <span class="qnav-warn">· 승인 불가 항목 있음</span>' : ""}</summary>${applyHtml}</details>`;
       }
     }
     const bodyHtml = (threadHtml || recHtml)
@@ -2299,6 +2359,14 @@
       </div>
     `;
 
+    const details = bubble.querySelector(".proposal-details");
+    if (details) {
+      details.addEventListener("toggle", () => {
+        state.openProposalDetails = state.openProposalDetails || {};
+        state.openProposalDetails[pinId] = details.open;
+        requestAnimationFrame(drawFlowArrows);
+      });
+    }
     const ta = bubble.querySelector(".reply-textarea");
     const skipBtn = bubble.querySelector(".ghost-btn");
     const pillEl = bubble.querySelector(".answered-badge");
@@ -3107,9 +3175,86 @@
     document.getElementById("render-error-banner").classList.remove("visible");
   }
 
+  /* ----- Question navigator: jump to the next (unanswered first) / previous question bubble ----- */
+  state.navPinId = null;
+  function questionCards() {
+    return Array.from(world.querySelectorAll(".grill-card[data-node-id]"))
+      .filter(el => el.offsetParent !== null || state.viewMode === "list");
+  }
+  function isAnswered(el) {
+    const ta = el.querySelector(".reply-textarea");
+    return Boolean(ta && ta.value.trim());
+  }
+  function updateQuestionNav() {
+    const nav = document.getElementById("question-nav");
+    const cards = questionCards();
+    nav.classList.toggle("visible", cards.length > 0);
+    if (!cards.length) return;
+    const idx = cards.findIndex(el => el.dataset.nodeId === state.navPinId);
+    const left = cards.filter(el => !isAnswered(el)).length;
+    const pos = idx >= 0 ? `${idx + 1}/${cards.length}` : `${cards.length}개`;
+    document.getElementById("qnav-label").innerHTML =
+      `질문 ${escapeHtml(pos)}` + (left ? ` <span class="qnav-left">· 남은 ${left}</span>` : ` <span class="qnav-left">· 모두 작성</span>`);
+  }
+  function focusQuestionCard(el) {
+    state.navPinId = el.dataset.nodeId;
+    if (state.viewMode === "list") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      const vp = viewport.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const worldX = (r.left - vp.left - state.panX) / state.zoom;
+      const worldY = (r.top - vp.top - state.panY) / state.zoom;
+      const w = r.width / state.zoom, h = r.height / state.zoom;
+      const zoom = Math.min(1, Math.max(state.zoom, isMobileViewport() ? 0.7 : 0.85));
+      state.zoom = zoom;
+      state.panX = vp.width / 2 - (worldX + w / 2) * zoom;
+      // Tall bubbles: show the top (title + question) rather than the middle.
+      state.panY = h * zoom > vp.height - 140 ? 70 - worldY * zoom : vp.height / 2 - (worldY + h / 2) * zoom;
+      world.classList.add("nav-animating");
+      updateTransform();
+      setTimeout(() => world.classList.remove("nav-animating"), 420);
+    }
+    world.querySelectorAll(".grill-card.nav-focus").forEach(c => c.classList.remove("nav-focus"));
+    void el.offsetWidth;
+    el.classList.add("nav-focus");
+    updateQuestionNav();
+  }
+  function gotoQuestion(dir) {
+    const cards = questionCards();
+    if (!cards.length) return;
+    const cur = cards.findIndex(el => el.dataset.nodeId === state.navPinId);
+    const n = cards.length;
+    let target = null;
+    if (dir > 0) {
+      // Next: the next unanswered question after the current one; if all are answered, just the next one.
+      for (let k = 1; k <= n && !target; k++) {
+        const el = cards[(cur + k + n) % n];
+        if (!isAnswered(el)) target = el;
+      }
+      if (!target) target = cards[(cur + 1 + n) % n];
+    } else {
+      target = cards[cur < 0 ? n - 1 : (cur - 1 + n) % n];
+    }
+    focusQuestionCard(target);
+  }
+  document.getElementById("qnav-next").addEventListener("click", () => gotoQuestion(1));
+  document.getElementById("qnav-label").addEventListener("click", () => gotoQuestion(1));
+  document.getElementById("qnav-prev").addEventListener("click", () => gotoQuestion(-1));
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.target.closest && e.target.closest("textarea, input, select, [contenteditable]")) return;
+    if (e.key === "n" || e.key === "N") { e.preventDefault(); gotoQuestion(1); }
+    else if (e.key === "p" || e.key === "P") { e.preventDefault(); gotoQuestion(-1); }
+  });
+  world.addEventListener("input", (e) => {
+    if (e.target.classList && e.target.classList.contains("reply-textarea")) updateQuestionNav();
+  });
+
   function applyState(data, force) {
     try {
       renderDiagram(data, force);
+      updateQuestionNav();
       hideRenderError();
       setSyncPill(data.updating ? "updating" : "live", data.updating ? "갱신 중" : "LIVE");
     } catch (err) {

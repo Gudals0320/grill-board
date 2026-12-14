@@ -227,8 +227,21 @@ class ProposalIntegrityTests(BoardTestCase):
         self.assertEqual(ch["after"], {"gate": "err<=0.025"})
         self.assertEqual(ch["lines"], ["S2.gate: err<=0.02 → err<=0.025"])
         card = node(board, prop["id"])
-        self.assertIn("S2.gate: err<=0.02 → err<=0.025", "\n".join(card["thread"]))
+        # The bubble shows only a short digest; the full before → after list lives in the body (drawer).
+        self.assertEqual(card["thread"][1], "변경 1건: S2.gate")
         self.assertIn("S2.gate: err<=0.02 → err<=0.025", card["body"])
+
+    def test_long_proposal_stays_short_in_bubble_and_warns(self):
+        bdir = self.frozen_board()
+        long_reason = "센서 반증 " * 60
+        changes = [{"op": "update", "target_id": "S2", "patch": {"gate": "err<=0.025", "summary": "x" * 400}}]
+        res = run_cli(["propose-spec", str(bdir), "--to", "v1.1", "--reason", long_reason, "--file", "-"],
+                      stdin_obj={"changes": changes})
+        card = node(read_board(bdir), res["proposal_id"])
+        self.assertLessEqual(sum(len(t) for t in card["thread"]), 200)
+        self.assertNotIn("x" * 50, "\n".join(card["thread"]))
+        self.assertIn("x" * 400, card["body"])
+        self.assertTrue(any("--reason" in w for w in res["warnings"]))
 
     def test_card_and_active_proposal_cannot_be_patched(self):
         bdir = self.frozen_board()
